@@ -171,9 +171,9 @@ for(const type of [0,1]){
    waves[Math.floor((current.t-240)/14)].push(enemy.i);
   }
  }
- assert.deepEqual(waves,[
-  [3,3,3,3,3,3],[6,6,6,6,6,6],[7,7,7,7,7,7],[3,6,6,7,3,7,6,3,7]
- ]);
+ assert.ok(waves.slice(0,3).every(wave=>wave.length===6&&wave.every(type=>type===wave[0])));
+ assert.deepEqual(waves.slice(0,3).map(wave=>wave[0]).sort(),[3,6,7]);
+ assert.deepEqual(waves[3].sort(),[3,3,3,6,6,6,7,7,7]);
  assert.ok(a.get().t>=300.1,'Hauptspielzeit erreicht den Basarboss trotz Präzisionsflug');
  const encounter=a.get().boss;
  assert.equal(encounter.i,0);
@@ -205,6 +205,10 @@ for(const type of [0,1]){
  a.setSpawn(0);
  a.update(.01);
  assert.equal(a.get().enemies.length,1);
+}
+if(process.argv.includes('--bazaar-waves')){
+ console.log('OK: Vier Basarwellen, Hauptspieluhr, Großwesir und reguläre Spawns nach dem Boss.');
+ process.exit(0);
 }
 
 // Each of the other three selectable bosses has a distinct second-phase attack.

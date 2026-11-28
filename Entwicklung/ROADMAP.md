@@ -8,6 +8,10 @@ Jeder Punkt hat eine feste ID direkt über seinem Eintrag. IDs beim Ergänzen, V
 
 ### Stage 1 · Gegner und Basar
 
+#### 1.6
+
+- [ ] **Gegner-Spawns pro Run mischen.** Seit 1.1.26 werden Standardtypen und Einstiegsspuren ausgelost. Einführung und Basar mischen ihre Wellen, und die Rollenwelle kann gespiegelt einfliegen. Der gezielte Spawn-Test prüft unterschiedliche Folgen mit festen Zufallsseeds sowie Freischaltung, Wellenstärke und Basar-Manöver. Bestätigung in der GitHub-Pipeline steht aus.
+
 ##### 1.2.1
 
 - [ ] **Lesbarkeit der Eskortenbänder.** Der vorhandene Flugprofiltest bestätigt, dass die Bänder nach den jeweiligen Abschüssen verschwinden und die Eskorte ohne Texteinblendung gezeichnet wird. Ob die Rolle der Eskorte ohne Erklärung erkennbar ist, bleibt offen.

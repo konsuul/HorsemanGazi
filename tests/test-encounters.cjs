@@ -44,6 +44,7 @@ vm.runInContext(code('game.js').replace(/\}\)\(\);\s*$/, `
 globalThis.encounters = {
  testRules:${testPermute.toString()},
  testFlights:${testEnemyFlights.toString()},
+ testSpawns:${testEnemySpawns.toString()},
  cartridges:()=>cartridges,chooseCartridge:id=>{choices=[cardDefs.find(c=>c.id===id)];state='upgrade';chooseCard(0);xp=0},
  fireCharge,bullets:()=>bullets,beams:()=>beams,readyTime:time=>{runTime=time},damagePart,enemy,
  spawnsFrom:index=>{spawnIndex=index;nextRareEnemy=Infinity},
@@ -76,13 +77,16 @@ function testEnemyFlights(){
  const near=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-7,`${actual} ≠ ${expected}`);
  const fresh=(time=160,pressure=1)=>{
   reset();t=time;threat=pressure;spawn=drop=xpNeeded=Infinity;
-  player.autoCooldown=Infinity;nextRareEnemy=nextStarRoute=Infinity;
+  player.autoCooldown=Infinity;nextRareEnemy=nextStarRoute=Infinity;spawnIndex=1;
  };
- const regular=index=>{
-  spawnIndex=index;spawnRegularEnemy();return enemies.at(-1);
+ const regular=type=>{
+  const originalRandom=Math.random;
+  Math.random=()=> (type+.1)/(Math.min(9,Math.floor(t/32))+1);
+  try{spawnRegularEnemy();return enemies.at(-1)}
+  finally{Math.random=originalRandom}
  };
  fresh(110);
- const down=regular(1),up=regular(5);
+ const down=regular(1),up=regular(1);
  assert.equal(down.i,1);assert.equal(up.i,1);
  for(const e of [down,up]){
   const x=e.x,y=e.y;
@@ -155,6 +159,53 @@ function testEnemyFlights(){
  assert.equal(fieldLabels.length,0,'Auch nach der Auflösung bleibt die Formation ohne Text');
  const marks=enemies.filter(e=>e.chain);
  assert.equal(marks.filter(e=>e.leader).length,1);
+}
+function testEnemySpawns(){
+ const originalRandom=Math.random;
+ const collect=(seed,mirrorRoll)=>{
+  Math.random=()=>{
+   seed=(seed*1664525+1013904223)>>>0;
+   return seed/2**32;
+  };
+  reset();
+  nextRareEnemy=Infinity;
+  const sample=(clock,count)=>{
+   t=clock;
+   for(let i=0;i<count;i++)spawnRegularEnemy();
+   return enemies.splice(0).map(e=>[e.i,e.y,e.machine]);
+  };
+  const early=sample(31,12), unlocked=sample(64,24), late=sample(320,70);
+  t=89.5;spawnIntroWave(0);
+  const intro=enemies.splice(0).map(e=>[e.i,e.y,e.entryDrift]);
+  t=295;spawnBazaarWave(240);
+  const bazaar=enemies.splice(0).map(e=>[e.i,e.y]);
+  assert.equal(player.bazaarChallenge.unit.i,3);
+  assert.deepEqual(player.bazaarWaves.map(w=>w.spawned),[6,6,6,9]);
+  Math.random=()=>mirrorRoll;
+  t=743;spawnLaterMainWaves(719);
+  const later=enemies.splice(0).map(e=>[e.i,e.y,e.entryDrift]);
+  assert.equal(later.length,12);
+  return {early,unlocked,late,intro,bazaar,later};
+ };
+ try{
+  const first=collect(731,.75),second=collect(193,.25);
+  assert.ok(first.early.every(([type])=>type===0));
+  assert.ok(new Set(first.early.map(([,y])=>y)).size>1);
+  assert.deepEqual([...new Set(first.unlocked.map(([type])=>type))].sort(),[0,1,2]);
+  assert.equal(new Set(first.late.filter(([, ,machine])=>!machine).map(([type])=>type)).size,10);
+  assert.equal(first.late.filter(([, ,machine])=>machine).length,10);
+  assert.equal(first.intro.length,introWaves.length);
+  assert.ok(first.intro.slice(0,16).every(([type])=>type===0));
+  for(const key of ['unlocked','late','intro','bazaar'])assert.notDeepEqual(first[key],second[key],key);
+  assert.deepEqual(first.intro.map(([type])=>type).sort(),second.intro.map(([type])=>type).sort());
+  assert.deepEqual(second.later,first.later.map(([type,y,drift])=>[type,560-y,drift&&-drift]));
+ }finally{Math.random=originalRandom}
+}
+if(process.argv.length===2||process.argv.includes('--enemy-spawns')){
+ sandbox.assert=assert;
+ game.testSpawns();
+ console.log('OK: Zufällige Gegnertypen und Spuren, Freischaltung, Wellenbesetzung und Basar-Manöver.');
+ if(process.argv.includes('--enemy-spawns'))process.exit(0);
 }
 if(process.argv.length===2||process.argv.includes('--flight-profiles')){
  sandbox.assert=assert;sandbox.fieldLabels=fieldLabels;
@@ -619,8 +670,11 @@ if(process.argv.includes('--caravan')){
  for(const id of ids)game.chooseCartridge(id);
  for(const id of ids){game.fireCharge();assert.equal((id==='sunLance'?game.beams():game.bullets()).at(-1).cartridge,id)}
  setup(110);
- for(const [index,kind,shot] of [[0,'weaver','needle'],[7,'diver','football'],[14,'beacon','splitter']]){
-  game.spawnsFrom(index);game.spawnRegularEnemy();
+ for(const [kindIndex,kind,shot] of [[0,'weaver','needle'],[1,'diver','football'],[2,'beacon','splitter']]){
+  game.spawnsFrom(kindIndex*7);
+  const originalRandom=random.random;
+  random.random=()=> (kindIndex+.1)/3;
+  try{game.spawnRegularEnemy()}finally{random.random=originalRandom}
   const e=game.state().enemies.at(-1);
   assert.equal(e.machine,kind);game.drawEnemy(e);
   game.enemyAttack(e);assert.equal(game.state().shots.at(-1).kind,shot);

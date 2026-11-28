@@ -20,6 +20,14 @@ function enemyDensity(time){
 }
 const keys = new Set();
 const rand = (a,b) => a + Math.random() * (b-a);
+function shuffled(items){
+ const order=items.slice();
+ for(let i=order.length-1;i>0;i--){
+  const j=Math.floor(rand(0,i+1));
+  [order[i],order[j]]=[order[j],order[i]];
+ }
+ return order;
+}
 const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
 const types = ['Fliegender Simit','Teppichräuber','Fliegende Sucuk','Messingkanne','Basar-Fledermaus','Gewürzwirbel','Säbelteppich','Janitscharen-Kessel','Doppel-Sucuk','Panzerkarawane'];
 const bosses = ['Großwesir der Teppiche','Sultan der Kaffeekessel','Pascha der Sucuk','Dschinn der Gewürzmühle','Großmeister der Basarkarawane','Krasser Schalke-04-Fan','Hochofen-Horst · Nachtschicht','Prisma-Observatorium','Gezeitenwerft'];
@@ -2312,6 +2320,16 @@ const introWaves=[
  [70,0,365],[72,3,245],[74,0,430],[76,3,205],[78,0,300],
  [80,4,440,-38],[81,3,170],[83,0,375],[85,4,150,38],[87,3,320],[89,0,235]
 ];
+function shuffleWave(entries,fixedTime){
+ const arrivals=shuffled(entries.filter(([at])=>at!==fixedTime).map(([, ...arrival])=>arrival));
+ let index=0;
+ return entries.map(entry=>entry[0]===fixedTime?entry:[entry[0],...arrivals[index++]]);
+}
+function introWavePlan(){
+ return [[0,32],[32,54],[54,introDuration]].flatMap(([start,end])=>
+  shuffleWave(introWaves.filter(([at])=>at>=start&&at<end))
+ );
+}
 const bazaarStart=240, bazaarBossTime=300;
 const rearWaveCycle=480, rearWaveOffsets=[113,268,397], rearLanes=[145,243,345,443];
 const formationWarning=1.6;
@@ -2340,6 +2358,12 @@ const bazaarWaves=[
   [50.5,7,155],[52,6,425],[53.5,3,350],[55,7,260]]
 ];
 const bazaarWaveBonus=250;
+function bazaarWavePlan(){
+ const types=shuffled(bazaarWaves.slice(0,3).map(wave=>wave[0][1]));
+ return bazaarWaves.map((wave,i)=>i===3?shuffleWave(wave,49):
+  shuffleWave(wave.map(([offset,,y])=>[offset,types[i],y]))
+ );
+}
 function awardBazaarWave(wave){
  if(!wave.closed||wave.awarded||wave.spawned===0||wave.defeated!==wave.spawned)return;
  wave.awarded=true;
@@ -2348,8 +2372,9 @@ function awardBazaarWave(wave){
 }
 function spawnBazaarWave(previousTime){
  const progress=player.bazaarWaves??=(bazaarWaves.map(()=>({spawned:0,defeated:0,closed:false,awarded:false})));
- for(let i=0;i<bazaarWaves.length;i++){
-  const entries=bazaarWaves[i],wave=progress[i];
+ const plan=player.bazaarWavePlan??=bazaarWavePlan();
+ for(let i=0;i<plan.length;i++){
+  const entries=plan[i],wave=progress[i];
   for(const [offset,type,y] of entries){
    const at=bazaarStart+offset;
    if(at>t)break;
@@ -2374,11 +2399,12 @@ const laterWaveEntries=[
  [17,3,145],[17,6,418],[19.5,6,145],[19.5,3,418],[22,3,145],[22,6,418]
 ];
 function spawnLaterMainWaves(previousTime){
+ const direction=player.laterWaveDirection??=(Math.random()<.5?-1:1);
  for(const [offset,type,y,drift] of laterWaveEntries){
   const at=laterWaveStart+offset;
   if(previousTime>=at||t<at)continue;
-  const unit=enemy(type,y);
-  if(drift)unit.entryDrift=drift;
+  const unit=enemy(type,direction===1?y:560-y);
+  if(drift)unit.entryDrift=drift*direction;
   if(offset>=17)unit.fireAlongLane=true;
  }
 }
@@ -2390,7 +2416,8 @@ function enemy(i,y){
  return unit;
 }
 function spawnIntroWave(previousTime){
- for(const [at,type,y,entryDrift] of introWaves){
+ const plan=player.introWavePlan??=introWavePlan();
+ for(const [at,type,y,entryDrift] of plan){
   if(at>t)break;
   if(previousTime>=at)continue;
   const unit=enemy(type,y);
@@ -2528,13 +2555,7 @@ function moveBlockerPatrol(e,dt){
 }
 const regularEntryLanes=[270,170,375,225,425,125,320,460,200,345,285];
 function spawnRareEnemy(y){
- if(!rareEnemyQueue.length){
-  rareEnemyQueue=rareEnemies.slice();
-  for(let i=rareEnemyQueue.length-1;i>0;i--){
-   const j=Math.floor(Math.random()*(i+1));
-   [rareEnemyQueue[i],rareEnemyQueue[j]]=[rareEnemyQueue[j],rareEnemyQueue[i]];
-  }
- }
+ if(!rareEnemyQueue.length)rareEnemyQueue=shuffled(rareEnemies);
  const rareEnemy=rareEnemyQueue.pop(),hp=16*(1+threat*enemyHealthThreatScale);
  enemies.push({i:0,rareEnemy,x:W+38,y,w:60,h:54,hp,max:hp,age:0,fire:1.45,
   speed:112,phase:0,flash:0,elite:false,slow:0,slowTime:0,burnLife:0,burnDps:0});
@@ -2590,16 +2611,16 @@ function updateStarRoute(dt){
 }
 function spawnRegularEnemy(){
  const unlocked=secret?4:Math.min(9,Math.floor(t/32));
- const type=spawnIndex%(unlocked+1);
- const y=flyY(W,regularEntryLanes[spawnIndex%regularEntryLanes.length]+cameraY*.55,38);
+ const lane=regularEntryLanes[Math.floor(rand(0,regularEntryLanes.length))];
+ const y=flyY(W,lane+cameraY*.55,38);
  if(!secret&&t>=nextRareEnemy)spawnRareEnemy(y);
  else if((secret||t>=100)&&spawnIndex%7===0){
-  const kind=secret?1:Math.floor(spawnIndex/7)%3;
+  const kind=secret?1:Math.floor(rand(0,3));
   const unit=enemy([2,5,8][kind],y);
   unit.machine=['weaver','diver','beacon'][kind];
   unit.fire=1.75;
  }else{
-  const unit=enemy(type,y);
+  const unit=enemy(Math.floor(rand(0,unlocked+1)),y);
  if(!secret)assignEnemyFlight(unit);
  }
  spawnIndex++;
