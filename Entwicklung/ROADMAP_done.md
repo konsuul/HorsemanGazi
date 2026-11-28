@@ -18,6 +18,10 @@
 
 - [x] **Dynamischer vertikaler Flugraum im ganzen Spiel.** Das Spielfeld kann höher sein als der sichtbare Ausschnitt. Die Kamera folgt Pferts Auf- und Abstieg sanft; das HUD bleibt fest. Jeder Abschnitt definiert seine sichtbaren oberen und unteren Fluggrenzen im selben System: weiter Himmel am Bosporus, wechselnde Dächer und Mauern im Basar, enge Felsprofile im Schmugglerstollen und breite Bossarenen. Engstellen rechtzeitig zeigen und einen erreichbaren Durchflug offenhalten. Erster Umsetzungsschritt: ein Basar-Übergang mit gemeinsamem Geländeprofil für Darstellung und Kollision; Zielwahl, Geschosse und Warnsignale am tatsächlichen Kameraausschnitt ausrichten. Danach abschnittsweise ausrollen. Keine neuen Eingaben oder Texte im Spielfeld. Konsuul hat den erweiterten Flugraum im bisherigen Hauptspiel bestätigt. Die neue Ausdehnung beträgt zusammen höchstens 573 px gegenüber ursprünglich 478 px, also rund +20 %. Engstellen und bewusst feste Intro-, Boss- und Spezialarenen bleiben erhalten. Gelände und Kollisionskante nutzen dieselben Profilknoten.
 
+#### 1.4
+
+- [x] **Sichtbare Höhlengabel für Sternenrahmen und Basar-Boss.** Zwei gezackte Felsgänge ersetzen die flachen Streifen. Die Kanten für Kollision und Pixelgrafik stammen aus denselben Profilpunkten. Oben bleibt der Traubenmost vor dem regulären Basar-Boss, unten bleiben drei Siegel, zehn Orbs und die Ausrüstung. Ein mittiger Einflug führt in einen freien Gang. Die bisherige Gabelbelohnung ist mit dem vorhandenen Begegnungstest geprüft. Restprüfung unter 1.4.1.
+
 ### Stage 2 · Pferteranch
 
 #### 2.1
@@ -32,9 +36,17 @@
 
 - [x] **Erweiterung der Ei-Drops: Mutatoren und Farbvererbung.** Beim Drop können zusätzlich zur Seltenheit **Farbe und Muster unabhängig gewürfelt und kombiniert** werden. Muster: **Kreise, Rechtecke, Rauten und Kreuze**. Varianten-ID, Farbpalette und Muster im Spielstand speichern. Beide Merkmale sind auf der Eierschale sichtbar, gehen beim Schlüpfen aufs Fell des Pfohlens über und bleiben auf der Ranch sowie nach Neuladen erhalten. Ei und Pfohlen im vorgegebenen **16-Bit-Pixelstil von Pfert** ausarbeiten: vorhandenen Pixelmaßstab, Palette, Konturen und Lichtführung übernehmen. Farbe und Muster müssen auf Schale und Fell bei tatsächlicher Spiel- und Ranchgröße zusammengehörig und ohne Spielfeldtext lesbar sein. Seltenheit zusätzlich über die Ei-Form unterscheiden. Reload und ältere Eier ohne Variante mit Standardfarbe testen. Zuerst visuelle Varianten; keine Gameplay-Boni voraussetzen. Farbe und Muster werden unabhängig bestimmt, gespeichert und auf das Pfohlen übertragen. Vorhandene Datenprüfungen für Varianten und ältere Eier liefen bis zur überholten Menüprüfung durch. Die neuen Sprites verwenden vier Eiersilhouetten sowie gestufte Licht- und Schattenfarben.
 
+#### 2.3
+
+- [x] **Anatolien-Missionen und Vorräte.** Pfert und Pfohlen können sowohl von Hand fliegen als auch ausgesandt werden. Pferts automatischer Auftrag wird mit ID 0 gespeichert und verbucht Vorräte ohne Pfohlen-EP. Restprüfung unter 2.3.1.
+
 #### 2.4
 
 - [x] **Aufzucht, Level und Berufsskills.** Pfohlen auf der Pferteranch aufziehen, trainieren und in vier Berufe entwickeln: Voltigierhengst, Bauarbeiterhengst, Bauerhengst und Currywurststandhengst. Konkrete Level- und Skillwerte stehen unten bei den Dot-Systementwürfen. Vier Berufe mit Training, Stufen und jeweils zwei Skillpfaden sind im Ranch-Code vorhanden.
+
+#### 2.6
+
+- [x] **Ranch-Fortschritt entzerren.** Ab 30:00 ist der erste berechtigte Drop einer unbegonnenen Ranch ein Pleb-Ei. Danach beträgt die Chance 1,8 % mit einer Obergrenze von 70 berechtigten Abschüssen je Drop. Brutzeiten bleiben erhalten. Erfolgreiche Handflüge bringen mindestens sechs Vorräte, Aussenden vier vor Berufsboni. Drei ausgebildete gewöhnliche Pfohlen und zwei erstmals gemeisterte Handflüge reichen für 101 Fame. Vier ausgebildete gewöhnliche Pfohlen reichen auch ohne Handflug. Restprüfung unter 2.6.1.
 
 ### P1 · Schwierigkeit und Lesbarkeit
 

@@ -155,6 +155,12 @@ In der Basarformation führen Bannerbänder von beiden Wachen zum Anführer. Mit
 - **Sternenpost** — Frühestens ab 1:40 erscheinen im Hauptspiel drei offene goldgrüne Siegel. Wer alle drei der Reihe nach durchfliegt, löst eine Explosion mit zehn XP-Orbs aus. Jeder Orb wird einzeln gewürfelt: 50 % blau (1 Basis-XP), 30 % grün (2), 15 % rot (6) und 5 % golden (20). Rote und goldene Orbs geben auch bei Gegner- und Boss-Drops doppelte XP. Nach dem Auseinanderfliegen bleiben sie 0,25 Sekunden gesperrt. Zusätzlich besteht eine Chance von 30 % auf ein Item. Die nächste Gelegenheit kommt frühestens 110 Sekunden später. Ein verpasstes Siegel beendet nur die Lieferung.
 - Beim Standardschuss zeigt das mittlere HUD-Feld die nächste Patrone und ihren Ladefortschritt.
 
+## Basar-Höhlengabel und Pferteranch
+
+Ab 4:04 öffnet sich die Basar-Höhlengabel. Wähle vor der Felsspitze. Oben wartet Traubenmost vor dem regulären Basar-Boss. Unten bringen drei Siegel EP und Ausrüstung. Die Mittelwand trennt die Gänge nach dem Einflug.
+
+In der Pferteranch kannst du Pfert direkt zum Weinberg oder Dorfmarkt aussenden. Mit einem Pfohlen in der Auswahl geht stattdessen dieses Pfohlen auf die Ausfahrt. Beide können auch von Hand fliegen. Ein erfolgreicher Handflug bringt mehr Vorräte und zählt bei jeder erstmals gemeisterten Strecke für den Fame-Fortschritt. Ab 30:00 fällt beim ersten berechtigten Abschuss einer unbegonnenen Ranch ein Pleb-Ei.
+
 ## Die mechanische Karawane
 
 Die Karten AK–AT laden beim Spielen je nach Patrone alle rund 0,92 bis 2,46 Sekunden eine eigene Patrone. Der nächste automatische Angriff mit dem Basisskill löst eine bereite Patrone zusätzlich aus. Die Sonnenlanze durchschlägt ihre Spur sofort als Laserimpuls. Bei mehreren bereiten Karten wechselt die Reihenfolge. Während eines Waffenweins sammeln die Patronen weiter Ladezeit.

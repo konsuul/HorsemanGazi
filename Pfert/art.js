@@ -1099,6 +1099,32 @@ const PfertArt = (() => {
    ctx.stroke();ctx.restore();
   }
  }
+ function caveFork(ctx,origin,profile){
+  const tile=terrainTile(2,false);
+  const ceiling=profile.map(([x,y])=>[x,y]);
+  const floor=profile.map(([x,,y])=>[x,y]);
+  const upper=profile.map(([x,,,y])=>[x,y]);
+  const lower=profile.map(([x,,,,y])=>[x,y]);
+  const width=profile.at(-1)[0];
+  ctx.save();ctx.translate(origin,0);ctx.imageSmoothingEnabled=false;
+  const trace=points=>points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+  for(const [section,faces,y,height] of [
+   [[[0,0],...ceiling,[width,0]],[ceiling],0,136],
+   [[...upper,...lower.slice().reverse()],[upper,lower],230,136],
+   [[...floor,[width,540],[0,540]],[floor],425,115]
+  ]){
+   ctx.save();ctx.beginPath();trace(section);ctx.closePath();ctx.clip();
+   ctx.fillStyle='#2b2539';ctx.fillRect(0,y,width,height);
+   for(let offset=0;offset<width;offset+=tile.width)ctx.drawImage(tile,offset,y);
+   for(const face of faces){
+    ctx.beginPath();trace(face);ctx.lineJoin='bevel';
+    ctx.strokeStyle='#292334';ctx.lineWidth=7;ctx.stroke();
+    ctx.strokeStyle='#9a706d';ctx.lineWidth=2;ctx.stroke();
+   }
+   ctx.restore();
+  }
+  ctx.restore();
+ }
  function bazaarMarker(ctx,x,y,kind,aim){
   const old=g;g=ctx;
   ctx.save();ctx.translate(Math.round(x),Math.round(y));
@@ -2607,5 +2633,5 @@ const PfertArt = (() => {
   }
   ctx.restore();
  }
- return {background,terrain,bazaarMarker,enemy,horse,boss,bossStrikeWarning,arcadeField,arcadeRails,segmentFracture,gearMedallion,fieldPickup,shieldDial,hitCue,starGate,experienceOrb,bullet,beam,focusBeam,hostile,ring,bottle,golden,death,hud,arc,flash,elementalBurst,trail,spark,bossLayout};
+ return {background,terrain,caveFork,bazaarMarker,enemy,horse,boss,bossStrikeWarning,arcadeField,arcadeRails,segmentFracture,gearMedallion,fieldPickup,shieldDial,hitCue,starGate,experienceOrb,bullet,beam,focusBeam,hostile,ring,bottle,golden,death,hud,arc,flash,elementalBurst,trail,spark,bossLayout};
 })();

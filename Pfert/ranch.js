@@ -14,7 +14,7 @@ const PfertRanch=(()=>{
   {name:'Salbei',shell:'#a8bd85',shade:'#536750',light:'#e5edb5'}
  ];
  const patterns=['Kreis','Rechteck','Raute','Kreuz'];
- const maxEggs=6,maxDrops=3,maxFoals=128;
+ const maxEggs=6,maxDrops=3,maxFoals=128,eggMissLimit=69;
  const routes={
   vineyard:{name:'Weinberg',resource:'wine',duration:45,theme:3,enemies:[0,1,4,5]},
   market:{name:'Dorfmarkt',resource:'cheese',duration:50,theme:1,enemies:[0,2,3,6]}
@@ -27,7 +27,7 @@ const PfertRanch=(()=>{
  };
  const snapshots=new WeakMap();
  const fresh=()=>({version:2,format:'pfert-ranch',active:0,nextId:1,eggs:[],foals:[],
-  wine:0,cheese:0,care:{},mastered:[],mission:null,nextMission:1});
+  wine:0,cheese:0,care:{},mastered:[],mission:null,nextMission:1,eggMisses:0});
  const has=(catalog,id)=>typeof id==='string'&&Object.hasOwn(catalog,id);
  const bounded=(n,max)=>Number.isSafeInteger(n)&&n>=0?Math.min(n,max):0;
  const levelXp=[0,4,10,18,28,40,54,70,88,108];
@@ -58,6 +58,7 @@ const PfertRanch=(()=>{
    }
   }
   if(Number.isSafeInteger(raw.nextId)&&raw.nextId>0&&raw.nextId<Number.MAX_SAFE_INTEGER)data.nextId=Math.max(data.nextId,raw.nextId);
+  data.eggMisses=bounded(raw.eggMisses,eggMissLimit);
   for(const resource of ['wine','cheese'])data[resource]=bounded(raw[resource],9999);
   for(const foal of data.foals){
    const old=raw.care?.[foal.id];
@@ -72,7 +73,7 @@ const PfertRanch=(()=>{
   const job=raw.mission;
   if(job&&has(routes,job.route)&&Number.isSafeInteger(job.id)&&job.id>=1&&job.id<data.nextMission&&
    (job.foal===0||data.foals.some(foal=>foal.id===job.foal))&&
-   (job.mode==='manual'||job.mode==='sent'&&job.foal&&validTime(job.readyAt))){
+   (job.mode==='manual'||job.mode==='sent'&&validTime(job.readyAt))){
    data.mission={id:job.id,route:job.route,foal:job.foal,mode:job.mode,readyAt:job.mode==='sent'?job.readyAt:0,packed:job.packed===true};
   }
   return data;
@@ -106,8 +107,11 @@ const PfertRanch=(()=>{
   return data.eggs.length+pending<maxEggs&&data.eggs.length+data.foals.length+pending<maxFoals;
  }
  function rollDrop(data,time,pending,rng=Math.random){
-  if(time<1800||pending>=maxDrops||!canStore(data,pending)||rng()>=.007)return null;
-  return {tier:rollTier(rng()).id,palette:Math.floor(rng()*palettes.length),pattern:Math.floor(rng()*patterns.length)};
+  if(time<1800||pending>=maxDrops||!canStore(data,pending))return null;
+  const first=data.nextId===1&&pending===0;
+  if(!first&&data.eggMisses<eggMissLimit&&rng()>=.018){data.eggMisses++;return null}
+  data.eggMisses=0;
+  return {tier:first?'pleb':rollTier(rng()).id,palette:Math.floor(rng()*palettes.length),pattern:Math.floor(rng()*patterns.length)};
  }
  function collect(data,item){
   const tier=tierOf(item.tier);
@@ -159,7 +163,7 @@ const PfertRanch=(()=>{
  }
  function startMission(data,route,foal,mode,now=Date.now()){
   if(data.mission||data.nextMission>=Number.MAX_SAFE_INTEGER-1||!has(routes,route)||
-   !['manual','sent'].includes(mode)||!(mode==='manual'&&foal===0||data.foals.some(f=>f.id===foal)))return null;
+   !['manual','sent'].includes(mode)||!(foal===0||data.foals.some(f=>f.id===foal)))return null;
   const bonus=perks(data,foal),duration=routes[route].duration-bonus.shorter;
   const packed=bonus.provisions>0&&data.cheese>0;
   if(packed)data.cheese--;
@@ -172,7 +176,7 @@ const PfertRanch=(()=>{
   data.mission=null;
   if(!won)return {amount:0,resource:routes[job.route].resource};
   const resource=routes[job.route].resource,bonus=perks(data,job.foal);
-  const amount=4+bonus.carry+(resource==='cheese'?bonus.cheese:0)+(job.packed?bonus.feast+Number(job.mode==='sent'):0)+Math.min(4,bounded(performance,4));
+  const amount=(job.mode==='manual'?6:4)+bonus.carry+(resource==='cheese'?bonus.cheese:0)+(job.packed?bonus.feast+Number(job.mode==='sent'):0)+Math.min(4,bounded(performance,4));
   data[resource]=Math.min(9999,data[resource]+amount);
   addXp(data,job.foal,job.mode==='sent'?3:5);
   if(job.mode==='manual'&&!data.mastered.includes(job.route))data.mastered.push(job.route);
@@ -181,7 +185,7 @@ const PfertRanch=(()=>{
  function standing(data){
   const trained=data.foals.filter(f=>careOf(data,f.id).career);
   const jobs=new Set(trained.map(f=>careOf(data,f.id).career)).size;
-  const fame=data.foals.length*3+trained.length*10+data.mastered.length*8;
+  const fame=data.foals.length*3+trained.length*24+data.mastered.length*10;
   return {fame,trained:trained.length,jobs,unlocked:fame>=100&&trained.length>=3&&jobs>=2};
  }
  return {key,tiers,palettes,patterns,load,save,rollDrop,rollTier,canStore,collect,advance,tierOf,traits,routes,careers,careOf,levelOf,train,chooseCareer,learn,perks,startMission,finishMission,standing};

@@ -40,15 +40,50 @@ const terrainProfiles=[
  cameraMin:Math.min(0,Math.min(...profile.upper)-62)-16,
  cameraMax:Math.max(0,Math.max(...profile.lower)-H)+32
 }));
-let cameraY=0;
+// Relative x, ceiling, floor, and the two faces of the central rock.
+const caveProfile=[
+ [0,62,540,294,294],[54,78,518,263,323],[132,106,504,248,340],
+ [244,94,511,254,344],[350,105,505,239,332],[474,84,524,255,326],
+ [550,62,540,291,291]
+];
+let cameraY=0,starCave=null;
+function caveSection(x){
+ if(!starCave)return null;
+ const distance=x-starCave.x;
+ if(distance<0||distance>=caveProfile.at(-1)[0])return null;
+ const end=caveProfile.findIndex(point=>point[0]>distance);
+ const a=caveProfile[end-1],b=caveProfile[end],part=(distance-a[0])/(b[0]-a[0]);
+ const lerp=i=>a[i]+(b[i]-a[i])*part;
+ return {top:lerp(1),bottom:lerp(2),dividerTop:lerp(3),dividerBottom:lerp(4)};
+}
+function keepPilotInCave(){
+ if(!starCave)return;
+ // Sample both sides of the hitbox and any profile corner under it.
+ const left=player.x-player.w/2,right=player.x+player.w/2;
+ const samples=[left,right,...caveProfile.map(point=>starCave.x+point[0]).filter(x=>x>=left&&x<right)];
+ const edges=samples.map(caveSection).filter(Boolean);
+ if(!edges.length)return;
+ const wallTop=Math.min(...edges.map(point=>point.dividerTop));
+ const wallBottom=Math.max(...edges.map(point=>point.dividerBottom));
+ if(!starCave.lane)starCave.lane=starRoute?.upper?'upper':starRoute?.index>0?'lower':
+  player.y<=(wallTop+wallBottom)/2?'upper':'lower';
+ const inset=player.h/2;
+ const low=Math.max(...edges.map(point=>point.top))+inset;
+ const high=Math.min(...edges.map(point=>point.bottom))-inset;
+ player.y=starCave.lane==='upper'?clamp(player.y,low,wallTop-inset):clamp(player.y,wallBottom+inset,high);
+}
+function projectileInCaveRock(x,y){
+ const edge=caveSection(x);
+ return !!edge&&(y<edge.top||y>edge.bottom||y>edge.dividerTop&&y<edge.dividerBottom);
+}
 function arenaFlight(){
- return !!(boss||arcadeFire||formation||starRoute?.fork||!secret&&!ranchMission&&t<introDuration);
+ return !!(boss||arcadeFire||formation||starCave||starRoute?.fork||!secret&&!ranchMission&&t<introDuration);
 }
 function terrainProfile(){
  return terrainProfiles[secret?4+secretType:levelIndex]||terrainProfiles[0];
 }
 function flightEdges(x,profile=terrainProfile()){
- if(arenaFlight())return {top:62,bottom:H};
+ if(arenaFlight())return caveSection(x)||{top:62,bottom:H};
  const position=(Math.max(0,x)+(secret?secretTime:t)*terrainSpeed)/terrainSegment;
  const segment=Math.floor(position);
  const index=((segment%4)+4)%4,blend=position-segment;
@@ -61,7 +96,7 @@ function flyY(x,y,insetTop,insetBottom=insetTop){
 }
 function keepPilotInFlight(dt){
  player.y=flyY(player.x,player.y,Math.ceil(player.h/2)+13,Math.ceil(player.h/2)+19);
- if(arenaFlight()){cameraY=0;return}
+ if(arenaFlight()){keepPilotInCave();cameraY=0;return}
  const screenY=player.y-cameraY;
  const {cameraMin,cameraMax}=terrainProfile();
  const target=clamp(player.y-clamp(screenY,161,407),cameraMin,cameraMax);
@@ -904,7 +939,9 @@ function updateRanchClock(dt){
 }
 function maybeDropEgg(e){
  if(!ranchWritable||runMode!=='regular'||player.immortal||secret||!e.regularSpawn||!onPlayfield(e)||t<(player.nextEggDrop||0))return;
+ const misses=ranchData.eggMisses;
  const egg=PfertRanch.rollDrop(ranchData,t,ranchDrops.length);
+ if(ranchData.eggMisses!==misses)ranchDirty=true;
  if(!egg)return;
  player.nextEggDrop=t+45;
  ranchDrops.push({...egg,x:clamp(e.x,22,W-22),y:flyY(e.x,e.y,22),w:36,h:36});
@@ -985,13 +1022,13 @@ function renderRanch(message=''){
   }else body+=button('ranch-resume','Ausfahrt spielen',()=>startRanchFlight(job),ranchWritable)+
    button('ranch-cancel','Ausfahrt abbrechen',()=>change(d=>R.finishMission(d,job.id,false)),ranchWritable);
  }else{
-  body+='<p>Halte bis zum Ende durch und besiege mindestens sechs Gegner. Ausgesandte Pfohlen bringen Grundbeute.</p>'+
+  body+='<p>Halte bis zum Ende durch und besiege mindestens sechs Gegner. Pfert und Pfohlen bringen beim Aussenden Grundbeute. Handflüge bringen einen Leistungsbonus.</p>'+
    button('ranch-pfert','Pfert auswählen',()=>{ranchFoal=0;renderRanch()},ranchFoal>0)+
    '<p>Ausgewählt · '+(ranchFoal?'Pfohlen '+ranchFoal:'Pfert')+
    (R.perks(data,ranchFoal).provisions&&data.cheese>0?' · Proviant kostet 1 Käse':'')+'</p>'+
    Object.entries(R.routes).map(([id,route])=>'<h4>'+route.name+'</h4>'+
     button('ranch-play-'+id,'Selbst fliegen',()=>beginRanchMission(id,'manual'),ranchWritable)+
-    button('ranch-send-'+id,'Pfohlen aussenden',()=>beginRanchMission(id,'sent'),ranchWritable&&ranchFoal>0)).join('');
+    button('ranch-send-'+id,ranchFoal?'Pfohlen aussenden':'Pfert aussenden',()=>beginRanchMission(id,'sent'),ranchWritable)).join('');
  }
  overlay.classList.add('ranch-overlay');
  overlay.innerHTML='<section class="ranch-panel"><header class="ranch-ledger"><h2>Pferteranch</h2>'+
@@ -1068,7 +1105,7 @@ function finishRanchFlight(won){
 function startRun(mode,skill=baseSkills[0]){
  if(mode==='regular')loadRanch();
  ranchMission=null;ranchDrops=[];cameraY=0;
- starRoute=null;nextStarRoute=100;starRouteIndex=0;formation=null;arcadeFire=null;
+ starRoute=null;starCave=null;nextStarRoute=100;starRouteIndex=0;formation=null;arcadeFire=null;
  flightStats={enemies:0,bosses:0,bestCombo:0,slipstreams:0,deliveries:0};
  if(mode==='regular')leaveDebugTalents();
  runMode=mode;
@@ -2431,15 +2468,15 @@ function spawnRareEnemy(y){
 }
 const starPaths=[[0,-95,10],[0,95,35],[-45,35,110],[65,0,-85]];
 function updateStarRoute(dt){
- if(boss||secret||golden){starRoute=null;return}
+ if(boss||secret||golden){starRoute=null;starCave=null;return}
  if(!starRoute&&!player.bazaarFork&&levelIndex===1&&t>=bazaarStart+4&&t<bazaarStart+10){
   player.bazaarFork=true;
+  starCave={x:W+56,lane:null};
   starRoute={fork:true,index:0,gates:[380,410,375].map((y,i)=>({x:W+28+215*i,y}))};
   spawnPickup(5,178);pickups.at(-1).forkJuice=true;
-  notice=3;noticeText='BASAR · OBEN MOST / UNTEN DREI SIEGEL';
  }
  if(!starRoute){
-  if(t<nextStarRoute||t+14>nextBoss||notice>0||formation||arcadeFire||enemies.some(e=>e.formation&&e.hp>0))return;
+  if(starCave||t<nextStarRoute||t+14>nextBoss||notice>0||formation||arcadeFire||enemies.some(e=>e.formation&&e.hp>0))return;
   if((t>=bazaarStart-14&&t<bazaarBossTime)||(t>=laterWaveStart-14&&t<laterWaveEnd))return;
   const lane=clamp(player.y,205,375);
   const heights=starPaths[starRouteIndex++%starPaths.length];
@@ -2451,9 +2488,12 @@ function updateStarRoute(dt){
  for(const gate of route.gates)gate.x-=145*dt;
  const gate=route.gates[route.index];
  if(gate.x< -28){starRoute=null;return}
- if(Math.abs(player.x-gate.x)>21||Math.abs(player.y-gate.y)>(route.fork?19:29)||route.upper)return;
+ if(Math.abs(player.x-gate.x)>21||Math.abs(player.y-gate.y)>(route.fork?19:29)||route.upper||route.fork&&starCave?.lane==='upper')return;
  ring(gate.x,gate.y,'#a9edd3',32);sound('pickup',{style:'post',step:route.index,x:gate.x});
- if(route.fork&&route.index===0)for(const p of pickups)if(p.forkJuice)p.dead=true;
+ if(route.fork&&route.index===0){
+  if(starCave)starCave.lane='lower';
+  for(const p of pickups)if(p.forkJuice)p.dead=true;
+ }
  if(++route.index<route.gates.length)return;
  flightStats.deliveries++;
  const deliveredItem=(route.fork||Math.random()<.3)&&dropGear(player.x,player.y,!!route.fork);
@@ -3020,7 +3060,7 @@ function updateBeam(beam,dt){
  return traceBeam(beam,shotAngle,(W-beam.x)/Math.cos(shotAngle),dealsDamage);
 }
 function startBoss(bazaarEncounter=false){
- starRoute=null;formation=null;arcadeFire=null;
+ starRoute=null;starCave=null;formation=null;arcadeFire=null;
  const i=mainBossOrder[bossCount%mainBossOrder.length],cycle=Math.floor(bossCount/mainBossOrder.length);
  const attackRate=i===1?1.5:1;
  boss=setupSegments({i,x:i===0&&bazaarEncounter?1050:830,y:270,w:150,h:146,hp:0,max:(90+cycle*30+i*15)*(1+threat*.3),age:0,fire:1.5/attackRate,warning:0,attackRate});
@@ -3438,6 +3478,10 @@ function updateGameplay(dt){
  player.bank=(player.bank||0)+(dy/len-(player.bank||0))*Math.min(1,dt*9);
  const gearSpeed=1+gearBonus('speed')+gearBonus(player.overdrive>0?'rageSpeed':'calmSpeed')+(hearts<=2?gearBonus('lowSpeed'):0);
  const travel=speed*gearSpeed*(1+(ranchMission?.speed||0))*dt/len;
+ if(starCave){
+  starCave.x-=145*dt;
+  if(starCave.x+caveProfile.at(-1)[0]<0)starCave=null;
+ }
  const playerX=player.x,playerY=player.y;
  player.x=clamp(player.x+dx*travel,30,W-32);
  player.y+=dy*travel;
@@ -3510,12 +3554,14 @@ function updateGameplay(dt){
    if(b.y<wallTop||b.y>wallBottom){b.y=clamp(b.y,wallTop,wallBottom);b.vy=-b.vy;b.bounces--;if(b.crust)bounceCrustFragment(b)}
   }
   b.stepX=b.x-previousX;b.stepY=b.y-previousY;
+  if(starCave&&(projectileInCaveRock(b.x,b.y)||projectileInCaveRock((previousX+b.x)/2,(previousY+b.y)/2)))b.dead=true;
 
  }
  for(let i=0,count=shots.length;i<count;i++){
   const s=shots[i];
   recordProjectileTrail(s,dt,.035,4);
   moveHostileShot(s,dt);s.life-=dt;
+  if(starCave&&projectileInCaveRock(s.x,s.y))s.life=0;
   if(!arenaFlight()){
    const edge=flightEdges(s.x);
    if(s.y+s.h/2<edge.top||s.y-s.h/2>edge.bottom)s.life=0;
@@ -3658,7 +3704,8 @@ function updateGameplay(dt){
  orbs=orbs.filter(orb=>!orb.collected&&orb.x+orb.w/2>=0);if(xp>=xpNeeded){offerCards();return}
  for(const p of pickups)if(!p.dead&&(hit(player,p)||p.forkJuice&&starRoute?.fork&&Math.abs(p.x-player.x)<25&&player.y>=110&&player.y<=250)){
   if(p.forkJuice&&starRoute?.fork){
-   if(starRoute.index>0)continue;
+   if(starRoute.index>0||starCave?.lane==='lower')continue;
+   if(starCave)starCave.lane='upper';
    starRoute.upper=true;
   }
   if(fieldPowerups[p.i]){collectFieldPowerup(p);continue}
@@ -3845,9 +3892,7 @@ function render(still=false){
  c.translate(0,-cameraY);
  drawTerrain();
  if(boss?.i===0&&boss.encounter){c.fillStyle='#151b2d35';c.fillRect(0,62,W,H-62)}
- if(starRoute?.fork){
-  c.fillStyle='rgba(150,220,198,.13)';c.fillRect(0,110,W,140);c.fillRect(0,349,W,89);
- }
+ if(starCave)PfertArt.caveFork(c,starCave.x,caveProfile);
  if(arcadeFire)PfertArt.arcadeField(c,arcadeFire,t,reducedMotion?.matches);
  for(const p of pickups){
   if(fieldPowerups[p.i])drawFieldPickup(p);
@@ -4043,7 +4088,7 @@ requestAnimationFrame(frame);
  function snapshot(){const image=document.createElement('canvas');image.width=W;image.height=H;image.getContext('2d').drawImage(canvas,0,0);return image}
  function beginTransition(direction){
   saveRanch();
-  starRoute=null;formation=null;arcadeFire=null;
+  starRoute=null;starCave=null;formation=null;arcadeFire=null;
   render();const image=snapshot();cancelCharge();padBlocked=true;padMove={x:0,y:0};
   transition={direction,elapsed:0,image,switched:false};state='transition';sound('transition');throw transitionInterrupt;
  }
