@@ -10,7 +10,7 @@ const sandbox={navigator:{getGamepads:()=>gamepad?[gamepad]:[]},console,Math,Set
 vm.createContext(sandbox);vm.runInContext(fs.readFileSync(__dirname+'/../Pfert/art.js','utf8'),sandbox);
 const source=fs.readFileSync(__dirname+'/../Pfert/game.js','utf8').replace('})();',
  'globalThis.testApi={reset,update,render,renderTransition,pollGamepad,offerCards,enemy,enemyAttack,startBoss,partHit,activateRage,hurt,keys,chooseCard,cardDefs,fireCharge,get:()=>({selectedCard,lastRare,t,runTime,level,xp,xpNeeded,orbs,choices,upgrades,hearts,score,player,enemies,bullets,beams,shots,pickups,boss,nextBoss,bossCount,state,transition,levelIndex,secret,secretTime,golden,goldenAppeared,secondAppeared,secretType,particles,deaths,arcs,flashes,threat}),setXp:v=>xp=v,setTime:v=>t=v,setFirstSeen:v=>goldenAppeared=v,setRunTime:v=>runTime=v,setNextBoss:v=>nextBoss=v,setSecretTime:v=>secretTime=v,setSpawn:v=>spawn=v,setDrop:v=>drop=v};})();');
-vm.runInContext(source.replace('globalThis.testApi={','globalThis.testApi={applyAilment,goToStartMenu,shouldSpawnPickup,damagePart,art:PfertArt,startDebugRun,modifyDirectHit,updateFieldPowerupSpawns,getElementalBursts:()=>elementalBursts,'),sandbox);const a=sandbox.testApi;
+vm.runInContext(source.replace('globalThis.testApi={','globalThis.testApi={inPrecisionFlight,applyAilment,goToStartMenu,shouldSpawnPickup,damagePart,art:PfertArt,startDebugRun,modifyDirectHit,updateFieldPowerupSpawns,getElementalBursts:()=>elementalBursts,'),sandbox);const a=sandbox.testApi;
 for(let i=0;i<17;i++){const count=Array.from({length:100},(_,n)=>a.shouldSpawnPickup(i,(n+.5)/100)).filter(Boolean).length;assert.equal(count,i===5||i===16?100:12,'Dropchance Flasche '+i)}
 function reset(){a.reset();a.setSpawn(999);a.setDrop(999);a.get().player.autoCooldown=Infinity}
 function debugReset(){a.startDebugRun();a.setSpawn(999);a.setDrop(999);a.get().player.autoCooldown=Infinity}
@@ -18,6 +18,22 @@ function press(){events.keydown({code:'Space',repeat:false,preventDefault:noop})
 function release(){events.keyup({code:'Space',preventDefault:noop});a.get().player.autoCooldown=Infinity}
 function shoot(duration=0){a.fireCharge(duration>0);a.get().player.autoCooldown=Infinity}
 function bullet(x,y){return {x,y,vx:0,vy:0,w:10,h:10,pierce:false,damage:1,hit:new Set(),life:1}}
+// Precision flight freezes combat clocks and resumes them after 30 seconds.
+{
+ reset();a.setTime(93.99);a.get().player.inv=100;
+ a.update(.02);a.update(.01);
+ assert.equal(a.inPrecisionFlight(),true);
+ const before=a.get(),time=before.t,run=before.runTime;
+ a.render();
+ for(let frame=0;frame<599;frame++)a.update(.05);
+ assert.equal(a.get().t,time);assert.equal(a.get().runTime,run);
+ assert.equal(a.inPrecisionFlight(),true);
+ a.update(.05);
+ assert.equal(a.inPrecisionFlight(),false);
+ a.update(.05);
+ assert.ok(a.get().t>time&&a.get().runTime>run,'Hauptuhren laufen nach dem Präzisionsflug weiter');
+ a.goToStartMenu();
+}
 // Numpad 0 is a menu-only toggle, ignores repeats and protects every damage source.
 {
  const toggle=(repeat=false)=>events.keydown({code:'Numpad0',repeat,preventDefault:noop});
@@ -145,7 +161,8 @@ for(const type of [0,1]){
  a.setTime(239.95);
  a.get().player.inv=100;
  const waves=[[],[],[],[]],seen=new Set();
- for(let frame=0;frame<1203;frame++){
+ // Precision flights pause the main clock; allow their real-time duration too.
+ for(let frame=0;frame<2403&&a.get().t<300.1;frame++){
   a.update(.05);
   const current=a.get();
   for(const enemy of current.enemies){
@@ -157,6 +174,7 @@ for(const type of [0,1]){
  assert.deepEqual(waves,[
   [3,3,3,3,3,3],[6,6,6,6,6,6],[7,7,7,7,7,7],[3,6,6,7,3,7,6,3,7]
  ]);
+ assert.ok(a.get().t>=300.1,'Hauptspielzeit erreicht den Basarboss trotz Präzisionsflug');
  const encounter=a.get().boss;
  assert.equal(encounter.i,0);
  assert.equal(encounter.encounter.phase,1);
