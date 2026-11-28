@@ -2369,7 +2369,7 @@ function spawnLaterMainWaves(previousTime){
  }
 }
 function enemy(i,y){
- const elite=t>120&&Math.random()<Math.min(.22,.06+t/4500), hp=Math.round([2,3,4,5,4,6,6,9,9,14][i]*(1+threat*enemyHealthThreatScale)*(elite?1.4:1))*(elite?1:.9)*2;
+ const elite=t>120&&Math.random()<Math.min(.22,.06+t/4500), hp=Math.round([2,3,4,5,4,6,6,9,9,14][i]*(1+threat*enemyHealthThreatScale)*(elite?1.4:1))*(elite?1:.9)*2*(i===0?2:1);
  const sizes=[[42,42],[56,46],[54,34],[46,54],[58,34],[46,58],[60,44],[52,54],[60,48],[78,62]][i];
  const unit={i,x:W+sizes[0]/2+8,y:y??270,w:sizes[0],h:sizes[1],hp,max:hp,age:0,fire:rand(1,2.8),speed:rand(65,100)+Math.min(t/20,90),phase:rand(0,6),flash:0,elite,slow:0,slowTime:0,burnLife:0,burnDps:0};
  enemies.push(unit);

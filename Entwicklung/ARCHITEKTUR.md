@@ -1,6 +1,6 @@
 # Pfert – Spielarchitektur
 
-Stand der Einzelspieler-Implementierung in Version 1.1.20. Die Formeln beziehen sich auf Spielzeit in Sekunden, Positionen in Canvas-Pixeln und intern ungerundete Schadenswerte. Die [Spielanleitung](README.md) beschreibt die Bedienung. Anforderungen und offene Balancefragen stehen in der [Roadmap](ROADMAP.md).
+Stand der Einzelspieler-Implementierung in Version 1.1.22. Die Formeln beziehen sich auf Spielzeit in Sekunden, Positionen in Canvas-Pixeln und intern ungerundete Schadenswerte. Die [Spielanleitung](README.md) beschreibt die Bedienung. Anforderungen und offene Balancefragen stehen in der [Roadmap](ROADMAP.md).
 
 ## Einstiegspunkte
 
@@ -71,6 +71,7 @@ threat += (Ziel − threat) × min(1, dt × 0,25)
 Standardgegner-HP = round(Typbasis × (1 + threat × 0,9) × (Elite ? 1,4 : 1))
                   × (Elite ? 1 : 0,9)
 Typbasis nach Index 0–9 = [2, 3, 4, 5, 4, 6, 6, 9, 9, 14]
+Zusatzfaktor ab 1.1.22 nach allen Rundungen = (Typindex 0 ? 2 : 1)
 Elite-Chance = t > 120 ? min(0,22, 0,06 + t / 4500) : 0
 ```
 

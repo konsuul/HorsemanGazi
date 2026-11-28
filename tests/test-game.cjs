@@ -327,6 +327,11 @@ for(let i=0;i<6;i++){reset();let q=a.get();q.pickups.push({x:q.player.x,y:q.play
 for(let i=0;i<5;i++){reset();a.get().player.weapon=i;a.get().player.effects[i]=18;shoot();let q=a.get();if(i===0)assert.equal(q.bullets.length,3,'Rotwein-Salve');if(i===1){assert.equal(q.bullets.length,3,'Dreifachfächer beim Tippen');assert.ok(q.bullets[0].vy<0&&q.bullets[2].vy>0)}if(i===2)assert.ok(q.bullets[0].homing);if(i===3){assert.equal(q.bullets.length,0);assert.equal(q.beams.length,1);assert.ok(q.beams[0].life>0)}if(i===4){assert.equal(q.bullets.length,2);assert.ok(q.bullets[0].vx>700)}a.render()}
 reset();a.get().player.effects[1]=18;shoot(1);assert.equal(a.get().bullets.length,5,'Weißwein geladen: fünf Richtungen');
 reset();a.get().player.effects[0]=18;shoot(1);assert.ok(a.get().bullets[0].blast,'Rotwein geladen: Flächentreffer');
+for(const [type,expected] of [7.2,5.4,7.2,9,7.2,10.8,10.8,16.2,16.2,25.2].entries()){
+ reset();const unit=a.enemy(type);
+ assert.ok(Math.abs(unit.hp-expected)<1e-9,'Start-HP für Gegnertyp '+type);
+ assert.equal(unit.hp,unit.max);
+}
 reset();a.get().player.effects[3]=18;a.enemy(0);let target=a.get().enemies[0];target.x=400;target.y=268;target.speed=0;target.hp=.1;shoot();a.update(.01);assert.equal(a.get().enemies.length,0,'Laser trifft Gegner');
 for(let i=0;i<10;i++){reset();a.enemy(i);let e=a.get().enemies[0];assert.ok(e.hp>=3.6,'Verdoppelte Gegnerleben');e.x=135;e.y=270;e.speed=0;e.fire=999;a.update(.01);assert.equal(a.get().hearts,4,'Gegnerkontakt '+i);reset();a.enemy(i);e=a.get().enemies[0];e.x=400;e.y=270;e.speed=0;e.fire=999;e.hp=1;a.get().bullets.push(bullet(400,270));a.update(.01);assert.equal(a.get().enemies.length,0);assert.equal(a.get().deaths.length,1,'Todesanimation');a.render()}
 for(let i=0;i<10;i++){reset();a.enemy(i);const e=a.get().enemies[0];e.x=650;e.speed=0;e.fire=0;a.update(.01);assert.ok(a.get().shots.length,'Gegnerangriff '+i)}
@@ -636,7 +641,7 @@ reset();a.enemy(9);e=a.get().enemies[0];e.x=700;e.fire=0;a.update(.01);let lob=a
  const unit=a.enemy(0);
  const {threat}=a.get();
  assert.ok(threat>0);
- assert.equal(unit.max,Math.round(2*(1+threat*.9)*(unit.elite?1.4:1))*(unit.elite?1:.9)*2);
+ assert.equal(unit.max,Math.round(2*(1+threat*.9)*(unit.elite?1.4:1))*(unit.elite?1:.9)*4);
 }
 // Minute 14 takes the distinct second route and preserves the main schedule.
 reset();a.setFirstSeen(true);a.setTime(839.99);a.setNextBoss(900);a.update(.02);q=a.get();assert.equal(q.golden.kind,2,'Grubenlampe bei Minute 14');q.golden.x=500;q.golden.y=270;q.bullets.push(bullet(500,270));a.update(.01);finishTransition();assert.equal(a.get().secretType,2);const returnTime=a.get().t;a.setSecretTime(59.99);a.update(.02);assert.equal(a.get().boss.i,6);a.render();defeatBoss();finishTransition();assert.equal(a.get().secret,false);assert.equal(a.get().nextBoss,900);assert.equal(a.get().t,returnTime);a.update(.01);assert.equal(a.get().golden,null,'zweiter Zugang erscheint nur einmal');
