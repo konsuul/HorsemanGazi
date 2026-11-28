@@ -24,12 +24,12 @@ const PfertRanchArt=(()=>{
   '......#qmmmmssssssssssmmqq#...',
   '......#qqmmsssssssssmmqqqd#...',
   '......##dqqmmmmmmmqqqqqd##....',
-  '......#dq###qqqqqd#####q##....',
-  '.....#dq#..#q#........#qd#....',
-  '.....#dq#..#q#.......#qd#.....',
-  '.....#wm#.#dd#.......#q#......',
-  '.....####.####......#wd#......',
-  '....................####......'
+  '........################......'
+ ];
+ const legs=[
+  [['#dq#','#dq#','#wm#','####'],['#dq#','#dq#','#wm#','####']],
+  [['#dq#.','.#dq#','..#wm','..###'],['..#dq','.#dq#','#wm#.','####.']],
+  [['..#dq','.#dq#','#wm#.','####.'],['#dq#.','.#dq#','..#wm','..###']]
  ];
  const markings=[
   ['.hh.','hmmq','hmmq','.qq.'],
@@ -68,15 +68,23 @@ const PfertRanchArt=(()=>{
   ctx.fillStyle=mix(colors.light,colors.shell,.36);ctx.fillRect(5,6,2,2);
   ctx.fillStyle=collars[rarity];ctx.fillRect(7,16,3+rarity,1);
  }
- function draw(ctx,item,x,y,scale=1,hatched=false){
+ function draw(ctx,item,x,y,scale=1,hatched=false,pose=0,facing=-1){
   const {palette,pattern}=PfertRanch.traits(item),colors=PfertRanch.palettes[palette];
   const rarity=(PfertRanch.tierOf(item.tier)?.glyph||1)-1;
   const mid=mix(colors.light,colors.shell,.49),deep=mix(colors.shade,ink,.47);
   ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.scale(scale,scale);
   if(hatched){
-   ctx.fillStyle='#151a2b88';ctx.fillRect(-11,10,23,2);
-   pixels(ctx,foal,-15,-11,{'#':ink,l:colors.light,m:mid,s:colors.shell,q:colors.shade,d:deep,w:mane,v:maneLight,k:'#322537'});
-   ctx.fillStyle='#ffeed4';ctx.fillRect(-9,-6,1,1);
+   ctx.scale(-facing,1);
+   const fur={'#':ink,l:colors.light,m:mid,s:colors.shell,q:colors.shade,d:deep,w:mane,v:maneLight,k:'#322537'};
+   const far={...fur,d:ink,q:deep,w:deep,m:colors.shade};
+   pixels(ctx,legs[pose][1],-5,4,far);
+   pixels(ctx,legs[pose][0],7,4,far);
+   pixels(ctx,legs[pose][0],-9,5,fur);
+   pixels(ctx,legs[pose][1],5,5,fur);
+   pixels(ctx,foal,-15,-11,fur);
+   pixels(ctx,['.ll.','lmm.','..m.'],0,-1,fur);
+   pixels(ctx,['..v','vw.','.w.'],-5,-6,fur);
+   ctx.fillStyle='#ffeed4';ctx.fillRect(-10,-6,1,1);
    pixels(ctx,markings[pattern],2,0,{h:colors.shade,m:mix(colors.shade,colors.shell,.37),q:deep});
   }else{
    ctx.translate(-9,-9);

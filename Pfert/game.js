@@ -941,6 +941,7 @@ let formation=null, arcadeFire=null;
 let flightStats;
 let ranchData=null,ranchStorage=null,ranchWritable=false,ranchAttemptAt=0,ranchDirty=false,ranchSaveFailed=false,ranchDrops=[];
 let ranchActions=[],ranchSelection=0,ranchFoal=0,ranchMission=null,homeSelection=0;
+let ranchEgg=0,ranchYardTime=0,ranchYardFrame=-1,ranchYardActors=[];
 function loadRanch(){
  if(typeof PfertRanch==='undefined')return;
  try{ranchStorage=window.localStorage}catch{}
@@ -993,17 +994,21 @@ function showRanch(){
  if(state!=='menu'&&state!=='stage3-entry')return;
  loadRanch();
  if(!ranchData)return;
- state='ranch';ranchSelection=0;padBlocked=true;cancelCharge();
+ state='ranch';ranchSelection=0;ranchYardTime=0;padBlocked=true;cancelCharge();
  renderRanch();
  overlay.scrollTop=0;
 }
-function bindRanchActions(){
+function bindRanchActions(preferredId,focus=true){
+ const controls=Array.from(overlay.querySelectorAll('button:not([disabled])'));
+ const order=new Map(controls.map((control,i)=>[control.id,i]));
+ ranchActions.sort((a,b)=>order.get(a.id)-order.get(b.id));
  ranchActions.forEach(({id,action},i)=>{
   const control=document.getElementById(id);
   control.addEventListener('click',action);
   control.addEventListener('focus',()=>selectRanchAction(i,false));
  });
- selectRanchAction(Math.min(ranchSelection,ranchActions.length-1));
+ const selected=ranchActions.findIndex(action=>action.id===preferredId);
+ selectRanchAction(selected===-1?Math.min(ranchSelection,ranchActions.length-1):selected,focus);
 }
 function openStageThreeEntry(){
  if(state!=='ranch')return;
@@ -1021,51 +1026,80 @@ function backFromRanch(){
  if(state==='stage3-entry')showRanch();
  else goToStartMenu();
 }
-function renderRanch(message=''){
+function drawRanchYard(dt,force=false){
+ ranchYardTime+=dt;
+ const reduced=!!reducedMotion?.matches;
+ const token=reduced?-1-Number(PfertRanchYard.isRain(ranchYardTime)):Math.floor(ranchYardTime*24);
+ if(!force&&token===ranchYardFrame)return;
+ ranchYardFrame=token;
+ const canvas=document.getElementById('ranch-yard');
+ const {actors,rain}=PfertRanchYard.draw(canvas.getContext('2d'),ranchData,ranchYardTime,reduced,ranchFoal||ranchEgg);
+ ranchYardActors=actors;
+ const weather=document.getElementById('ranch-weather');
+ const label=rain?'Regenschauer':'Sonnig';
+ if(weather.textContent!==label)weather.textContent=label;
+}
+function selectRanchAnimal(item,hatched){
+ ranchFoal=hatched?item.id:0;
+ ranchEgg=hatched?0:item.id;
+ renderRanch('',false);
+ const detail=document.getElementById('ranch-animal-detail');
+ // Match controller direction order to the details currently shown.
+ const first=detail.querySelector('button:not([disabled])');
+ ranchSelection=first?ranchActions.findIndex(action=>action.id===first.id):
+  ranchActions.findIndex(action=>action.id==='ranch-'+(hatched?'foal':'egg')+'-'+item.id);
+ (first||detail).focus();
+}
+function renderRanch(message='',focus=true){
  const R=PfertRanch,data=ranchData;
+ const previousId=ranchActions[ranchSelection]?.id;
  ranchActions=[];
- const button=(id,label,action,enabled=true)=>{
+ const button=(id,label,action,enabled=true,pressed=null)=>{
   if(enabled)ranchActions.push({id,action});
-  return '<button id="'+id+'"'+(enabled?'':' disabled')+'>'+label+'</button>';
+  return '<button id="'+id+'"'+(enabled?'':' disabled')+(pressed===null?'':' aria-pressed="'+pressed+'"')+'>'+label+'</button>';
  };
  const change=callback=>{
   if(!callback(ranchData))return;
   const saved=saveRanch(true);
   renderRanch(saved?'':'Der aktuelle Speicherstand wurde neu geladen.');
  };
- const cards=[];
- const animals=(items,hatched)=>items.length?'<ul class="ranch-cards">'+items.map(item=>{
-  cards.push({item,hatched});
-  const tier=R.tierOf(item.tier),palette=R.palettes[item.palette],pattern=R.patterns[item.pattern];
-  const detail=hatched?button('ranch-foal-'+item.id,'Pfohlen '+item.id+' · '+tier.name,()=>{ranchFoal=item.id;renderRanch()}):
-   '<strong>'+tier.name+'</strong><small>Schlüpft in '+clock(Math.max(0,Math.ceil(item.hatchAt-data.active)))+'</small>';
-  return '<li><canvas id="ranch-animal-'+item.id+'" width="72" height="56" aria-hidden="true"></canvas><div>'+detail+
-   '<small>'+palette.name+' · '+pattern+'</small></div></li>';
- }).join('')+'</ul>':'<p class="hint">'+(hatched?'Noch keine Pfohlen.':'Noch keine Eier in Brut.')+'</p>';
+ const remaining=item=>clock(Math.max(0,Math.ceil(item.hatchAt-data.active)));
+ const animals=(items,hatched)=>items.length?'<ul class="ranch-roster">'+items.map(item=>{
+  const tier=R.tierOf(item.tier),kind=hatched?'foal':'egg';
+  const selected=(hatched?ranchFoal:ranchEgg)===item.id;
+  return '<li>'+button('ranch-'+kind+'-'+item.id,(hatched?'Pfohlen ':'Ei ')+item.id+' · '+tier.name,
+   ()=>selectRanchAnimal(item,hatched),true,selected)+
+   (!hatched?'<small>'+remaining(item)+' Brutzeit</small>':job?.mode==='sent'&&job.foal===item.id?'<small>Auf Ausfahrt</small>':'')+'</li>';
+ }).join('')+'</ul>':'<p>'+(hatched?'Noch keine Pfohlen.':'Noch keine Eier in Brut.')+'</p>';
  const standing=R.standing(data),job=data.mission;
- if(ranchFoal&&!data.foals.some(f=>f.id===ranchFoal))ranchFoal=0;
+ const foal=data.foals.find(item=>item.id===ranchFoal),egg=data.eggs.find(item=>item.id===ranchEgg);
+ if(!foal)ranchFoal=0;
+ if(!egg)ranchEgg=0;
  const care=R.careOf(data,ranchFoal),rank=R.levelOf(care);
  const stageThree=button('ranch-stage3','Zugang zu Stage 3 öffnen',openStageThreeEntry,standing.unlocked);
  const back=button('ranch-close','Hauptmenü',goToStartMenu);
- let body='<h3>Brut · '+data.eggs.length+' / 6</h3>'+animals(data.eggs,false)+
-  '<h3>Pfohlen · '+data.foals.length+'</h3>'+animals(data.foals,true);
- if(ranchFoal){
+ let detail='';
+ const animal=foal||egg;
+ const traits=animal?R.tierOf(animal.tier).name+' · '+R.palettes[animal.palette].name+' · '+R.patterns[animal.pattern]:'';
+ if(egg)detail='<h3>Ei '+egg.id+'</h3><p>'+traits+' · Schlüpft in '+remaining(egg)+' aktiver Spielzeit</p>';
+ if(foal){
   const available=ranchWritable&&job?.foal!==ranchFoal;
   const career=R.careers[care.career];
-  body+='<h3>Pfohlen '+ranchFoal+' · Stufe '+rank+' / 10</h3><p>'+care.xp+' EP · '+(rank-1-care.first-care.later)+' freie Skillpunkte</p>'+
+  detail+='<h3>Pfohlen '+ranchFoal+' · Stufe '+rank+' / 10</h3><p>'+traits+' · '+care.xp+' EP · '+(rank-1-care.first-care.later)+' freie Skillpunkte</p>'+
    button('ranch-train','Trainieren · 2 Käse',()=>change(d=>R.train(d,ranchFoal)),available&&rank<10&&data.cheese>=2);
   if(career){
-   body+='<p>'+career.name+'</p>'+['first','later'].map((skill,i)=>{
+   detail+='<p>'+career.name+'</p>'+['first','later'].map((skill,i)=>{
     const cost=care[skill]+1;
     return button('ranch-skill-'+skill,career.skills[i]+' · '+care[skill]+'/2 · '+cost+' Wein',()=>change(d=>R.learn(d,ranchFoal,skill)),
      available&&care[skill]<2&&care.first+care.later<rank-1&&data.wine>=cost&&(i===0||rank>=6&&care.first>0));
    }).join('');
   }else if(rank>=3){
-   body+=Object.entries(R.careers).map(([id,career])=>button('ranch-job-'+id,career.name,
+   detail+=Object.entries(R.careers).map(([id,career])=>button('ranch-job-'+id,career.name,
     ()=>change(d=>R.chooseCareer(d,ranchFoal,id)),available)).join('');
   }
  }
- body+='<h3>Anatolien</h3>';
+ let body='<h3>Brut · '+data.eggs.length+' / 6</h3>'+animals(data.eggs,false)+
+  '<h3>Pfohlen · '+data.foals.length+'</h3>'+animals(data.foals,true)+'<h3>Anatolien</h3>';
  if(job){
   body+='<p>'+R.routes[job.route].name+(job.foal?' · Pfohlen '+job.foal:' · Pfert')+'</p>';
   if(job.mode==='sent'){
@@ -1078,7 +1112,7 @@ function renderRanch(message=''){
    button('ranch-cancel','Ausfahrt abbrechen',()=>change(d=>R.finishMission(d,job.id,false)),ranchWritable);
  }else{
   body+='<p>Halte bis zum Ende durch und besiege mindestens sechs Gegner. Pfert und Pfohlen bringen beim Aussenden Grundbeute. Handflüge bringen einen Leistungsbonus.</p>'+
-   button('ranch-pfert','Pfert auswählen',()=>{ranchFoal=0;renderRanch()},ranchFoal>0)+
+   button('ranch-pfert','Pfert auswählen',()=>{ranchFoal=0;ranchEgg=0;renderRanch()},ranchFoal>0)+
    '<p>Ausgewählt · '+(ranchFoal?'Pfohlen '+ranchFoal:'Pfert')+
    (R.perks(data,ranchFoal).provisions&&data.cheese>0?' · Proviant kostet 1 Käse':'')+'</p>'+
    Object.entries(R.routes).map(([id,route])=>'<h4>'+route.name+'</h4>'+
@@ -1086,16 +1120,29 @@ function renderRanch(message=''){
     button('ranch-send-'+id,ranchFoal?'Pfohlen aussenden':'Pfert aussenden',()=>beginRanchMission(id,'sent'),ranchWritable)).join('');
  }
  overlay.classList.add('ranch-overlay');
- overlay.innerHTML='<section class="ranch-panel"><header class="ranch-ledger"><h2>Pferteranch</h2>'+
+ overlay.innerHTML='<section class="ranch-panel ranch-home" aria-labelledby="ranch-title">'+
+  '<header class="ranch-header"><h2 id="ranch-title">Pferteranch</h2>'+back+'</header>'+
+  '<figure class="ranch-scene"><canvas id="ranch-yard" width="'+PfertRanchYard.width+'" height="'+PfertRanchYard.height+
+  '" role="img" aria-label="Pixelhof mit Weide, Brutkoppel und Regenunterstand"></canvas>'+
+  '<figcaption><span id="ranch-weather"></span><span>'+data.foals.length+' Pfohlen · '+data.eggs.length+
+  (data.eggs.length===1?' Ei':' Eier')+'</span></figcaption></figure>'+
+  (animal?'<section id="ranch-animal-detail" tabindex="-1" aria-label="Ausgewähltes Tier">'+detail+'</section>':'')+
+  (message?'<p role="status">'+message+'</p>':'')+(!ranchWritable||ranchSaveFailed?'<p>Speichern gerade nicht verfügbar.</p>':'')+
+  '<div class="ranch-ledger">'+
   '<dl><div><dt>Wein</dt><dd>'+data.wine+'</dd></div><div><dt>Käse</dt><dd>'+data.cheese+'</dd></div>'+
   '<div><dt>Aktive Brutzeit</dt><dd>'+clock(data.active)+'</dd></div><div><dt>Fame</dt><dd>'+standing.fame+' / 100</dd></div>'+
   '<div><dt>Berufe</dt><dd>'+standing.jobs+' / 2</dd></div><div><dt>Ausgebildet</dt><dd>'+standing.trained+' / 3</dd></div></dl>'+
   (standing.unlocked?'<p>Stage 3 freigeschaltet</p>':'<p>Stage 3 gesperrt</p>')+
-  stageThree+'</header>'+
-  (message?'<p role="status">'+message+'</p>':'')+(!ranchWritable||ranchSaveFailed?'<p>Speichern gerade nicht verfügbar.</p>':'')+
-  back+body+'</section>';
- for(const {item,hatched} of cards)PfertRanchArt.draw(document.getElementById('ranch-animal-'+item.id).getContext('2d'),item,36,28,2,hatched);
- bindRanchActions();
+  stageThree+'</div>'+body+'</section>';
+ const yard=document.getElementById('ranch-yard');
+ yard.addEventListener('click',event=>{
+  const rect=yard.getBoundingClientRect();
+  const x=(event.clientX-rect.left)*yard.width/rect.width,y=(event.clientY-rect.top)*yard.height/rect.height;
+  const actor=PfertRanchYard.hit(ranchYardActors,x,y);
+  if(actor)selectRanchAnimal(actor.item,actor.hatched);
+ });
+ drawRanchYard(0,true);
+ bindRanchActions(previousId,focus);
 }
 function ranchReward(reward){
  return '+'+reward.amount+(reward.resource==='wine'?' Wein':' Käse');
@@ -4210,6 +4257,7 @@ function frame(now){
   pollGamepad(now);
   const dt=last===0?0:Math.min((now-last)/1000,.05);last=now;
   update(dt);
+  if(state==='ranch')drawRanchYard(dt);
   const motion=!!reducedMotion?.matches;
   if(state!=='inspect'&&(state==='playing'||state==='transition'||state!==lastRenderedState||motion!==lastRenderedMotion)){
    if(state==='transition'||(state==='paused'&&pausedFrom==='transition'))renderTransition();

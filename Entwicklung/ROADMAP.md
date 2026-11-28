@@ -30,7 +30,8 @@ Stage 1 bleibt als manueller Pfert-Run spielbar. Stage 2 baut darauf auf: **Eier
 
 ##### 2.1.1
 
-- [ ] **Aktuellen Ranch-Zugang prüfen.** Der aktuelle Quellstand öffnet die Ranch aus dem Hauptmenü und lädt den versionierten Speicher. Für Menü und Speicherübergänge des aktuellen Stands fehlt eine direkte vorhandene automatisierte Prüfung.
+- [ ] **Aktuellen Ranch-Zugang prüfen.** Der aktuelle Quellstand öffnet die Ranch aus dem Hauptmenü und lädt den versionierten Speicher. `node tests/test-ranch-yard.cjs` prüft Menü, geladenen Tierbestand und Auswahl. Die Abnahme in der GitHub-Pipeline steht aus.
+- [ ] **Lebendigen Pferdehof abnehmen.** Seit 1.1.24 zeigt die Ranch eine ovale Weide mit animierten Pfohlen, wackelnden Eiern in der Brutkoppel, Heuballen, Unterstand und wechselndem Wetter. Eier und Pfohlen lassen sich im Hof oder über die Bestandsliste öffnen. `node tests/test-ranch-yard.cjs` prüft die Hofzustände und die Tierauswahl. Pipeline- und visuelle Abnahme stehen aus.
 
 ##### 2.2.2
 
@@ -39,6 +40,8 @@ Stage 1 bleibt als manueller Pfert-Run spielbar. Stage 2 baut darauf auf: **Eier
 ##### 2.3.1
 
 - [ ] **Ausgesandtes Pfert prüfen.** Der Missionscode speichert Pfert als ID 0 und vergibt beim Abholen Vorräte ohne Pfohlen-EP. Für die Abfolge Aussenden, Neuladen und Abholen fehlt eine direkte vorhandene Prüfung.
+- [ ] **Expeditionen direkt am Pfohlen starten.** In der Tieransicht ein Ziel wählen, Reisezeit und erwartete Beute sehen und den Auftrag starten. Den Status und die Rückkehr am Hof ablesen und die Beute dort abholen. Die vorhandenen Anatolien-Ausfahrten dienen als Grundlage.
+- [ ] **Pfohlen als Kampfunterstützung anheuern.** Am Hof ein verfügbares Pfohlen für den nächsten Abenteuerlauf auswählen. Rolle, Einsatzdauer, Auswirkungen auf die Balance und Überschneidung mit laufenden Expeditionen festlegen. Die Unterstützung im Flug sichtbar machen und ihre Wirkung im normalen Abenteuer prüfen.
 
 ##### 2.4.1
 

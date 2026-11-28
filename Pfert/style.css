@@ -659,12 +659,34 @@ button:focus-visible { outline: 2px solid #abf4f3; outline-offset: 3px; }
  box-shadow: inset 3px 0 var(--skill-color), 0 0 12px #000b;
 }
 .skill-overlay .hint { margin: 0; }
-.overlay.ranch-overlay { overflow: auto; align-content: start; }
+.overlay.ranch-overlay { display: block; overflow: auto; padding: clamp(4px, 1.4vw, 16px); }
+.overlay.ranch-overlay.hidden { display: none; }
 .ranch-panel {
  width: min(100%, 744px); margin: 14px auto; padding: 14px clamp(8px, 3vw, 24px) 20px;
  background: #242335; border: 2px solid #94715d;
  box-shadow: inset 0 2px #d4a579, inset 0 -4px #161d2f, 6px 7px #161827;
 }
+.ranch-home {
+ width: min(100%, 810px); margin: 0 auto; padding: clamp(6px, 1.2vw, 14px);
+ text-align: left; background: #25283a; border-color: #866c85;
+ box-shadow: inset 0 2px #d0a3a9, inset 0 -3px #1c2135;
+}
+.ranch-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; }
+.ranch-header h2 { margin: 0; color: #f9dfbb; font-size: clamp(17px, 2vw, 30px); }
+.ranch-header #ranch-close { margin: 0 3px 3px 0; }
+.ranch-scene { margin: 0; border: 2px solid #756484; background: #2c3148; box-shadow: 0 3px #181d31; }
+.ranch-scene canvas { width: 100%; height: auto; cursor: pointer; }
+.ranch-scene figcaption {
+ display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;
+ padding: .55em .85em; color: #f8e4c8; border-top: 1px solid #977c91;
+ font: 700 clamp(10px, 1vw, 13px) monospace;
+}
+#ranch-weather { color: #f9d2ac; }
+#ranch-animal-detail { padding: 10px; margin-top: 10px; border-left: 3px solid #b9d2aa; background: #313a49; }
+#ranch-animal-detail h3 { margin: 0 0 8px; }
+.ranch-home .ranch-ledger { margin-top: 12px; }
+.ranch-home button { margin: 0 4px 4px 0; }
+.ranch-home button:disabled { opacity: .65; cursor: default; transform: none; }
 .ranch-ledger { padding: 12px; background: #322638; border: 1px solid #735769; box-shadow: inset 3px 3px #473347; }
 .ranch-ledger h2 { color: #f2d39f; text-shadow: 2px 2px #18192b; margin: 0 0 12px; }
 .ranch-ledger dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(78px, 1fr)); gap: 6px; margin: 0; }
@@ -672,8 +694,7 @@ button:focus-visible { outline: 2px solid #abf4f3; outline-offset: 3px; }
 .ranch-ledger dt { color: #d7bda8; font-size: .73rem; }
 .ranch-ledger dd { margin: 2px 0 0; font-variant-numeric: tabular-nums; color: #ffebc0; font-weight: 700; }
 .ranch-panel h3 { color: #efc990; margin: 18px 0 8px; border-bottom: 2px solid #594651; padding-bottom: 4px; }
-.ranch-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 206px), 1fr)); gap: 8px; margin: 0 0 12px; padding: 0; text-align: left; list-style: none; }
-.ranch-cards li { display: flex; align-items: center; gap: 6px; min-height: 64px; color: #fff1d8; background: #332b3b; border: 1px solid #74596d; padding: 4px 6px; box-shadow: inset 0 2px #4d3b4b, inset 0 -2px #232335; }
-.ranch-cards canvas { width: 72px; height: 56px; flex: none; display: block; image-rendering: pixelated; background: #272f42; border: 1px solid #65586a; box-shadow: inset 2px 2px #1d2538, inset -2px -2px #3d4053; }
-.ranch-cards small { display: block; font-size: .73rem; color: #e0c6c1; }
+.ranch-roster { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; }
+.ranch-roster small { display: block; color: #e0c6c1; }
+.ranch-roster button[aria-pressed="true"] { background: #caddac; border-color: #edebbe; box-shadow: 3px 3px #59756a; }
 #ranch-close { margin-top: 12px; }
