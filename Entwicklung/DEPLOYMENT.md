@@ -16,7 +16,7 @@ Die veröffentlichte Versionsnummer steht direkt auf dem Startbildschirm in `Pfe
 
 ## GitHub Release mit Offline-ZIP
 
-Für die Veröffentlichung genügt ein Push auf `main`. Nach erfolgreicher Live-Prüfung erstellt der Release-Job einen Tag für den veröffentlichten Commit, generiert Release-Notizen und hängt das spielbare ZIP an. Die Laufnummer macht jeden Release eindeutig, auch wenn die sichtbare Spielversion gleich bleibt. Bei Spielversion 1.0.7 und Laufnummer 12 entstehen beispielsweise der Tag `v1.0.7-build.12` und das ZIP `Pfert-v1.0.7-build.12.zip`. Eine Wiederholung desselben Laufs verwendet denselben Tag. Zum Offline-Spielen das ZIP entpacken und `Pfert/index.html` öffnen.
+Für die Veröffentlichung genügt ein Push auf `main`. Nach erfolgreicher Live-Prüfung erstellt der Release-Job einen Tag für den veröffentlichten Commit, generiert Release-Notizen und hängt das spielbare ZIP an. Die Spielversion folgt [SemVer](../AGENTS.md). Der Tag führt die Laufnummer als Build-Metadaten und das ZIP als Teil des Dateinamens. Bei Spielversion 1.2.0 und Laufnummer 12 entstehen der Tag `v1.2.0+build.12` und das ZIP `Pfert-v1.2.0-build.12.zip`. Eine Wiederholung desselben Laufs verwendet denselben Tag. Zum Offline-Spielen das ZIP entpacken und `Pfert/index.html` öffnen.
 
 ## Veröffentlichung prüfen
 

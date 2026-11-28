@@ -4,7 +4,13 @@ Ein schlankes, direkt im Browser spielbares Canvas-Spiel. `Pfert/index.html` öf
 
 Wenn der Nutzer einen Commit anfordert, den Commit anschließend auch auf GitHub pushen.
 
-Bei kleinen Änderungen immer die Patch-Version (die letzte der drei Zahlen) in `Pfert/index.html` um eins erhöhen und mit der Änderung committen. Beispiel: 1.1.0 → 1.1.1.
+Pfert verwendet semantische Versionierung (`MAJOR.MINOR.PATCH`). Die sichtbare Version steht in `Pfert/index.html` und wird gemeinsam mit der Änderung committet. Bei mehreren Änderungen in einer Veröffentlichung entscheidet die höchste erforderliche Stufe.
+
+- **MAJOR** bei rückwärtsinkompatiblen Änderungen an unterstützten Schnittstellen, etwa wenn bestehende Spielstände oder Talent-Backups nicht mehr geladen oder verlustfrei migriert werden können. Minor und Patch auf 0 setzen.
+- **MINOR** bei neuen, rückwärtskompatiblen Funktionen oder größeren funktionalen Erweiterungen, etwa einem neuen Spielsystem mit Migration bestehender Spielstände. Patch auf 0 setzen.
+- **PATCH** bei rückwärtskompatiblen Fehlerkorrekturen und kleinen Korrekturen ohne neue Funktion. Reine Änderungen an Tests, Dokumentation oder CI erhalten keine eigene Spielversionsnummer.
+
+Stabile Veröffentlichungstags verwenden `vMAJOR.MINOR.PATCH+build.N`. Die Buildnummer kennzeichnet den Workflow-Lauf und hat keinen Einfluss auf die semantische Versionsreihenfolge. Bestehende Veröffentlichungstags bleiben erhalten.
 
 Bei jeder Änderung die betroffenen Tests prüfen und an das geänderte Verhalten anpassen, bei Bedarf ergänzen. Lokal ausschließlich den geänderten Umfang und seine konkreten Regressionsrisiken gezielt und inkrementell testen. Angepasste und ergänzte Tests gemeinsam mit der Implementierung committen und pushen; die `tests/README.md` dient zur Auswahl. Vor jedem Push grundsätzlich die betroffenen Abläufe lokal gezielt und inkrementell testen, nicht erst nach einem Fehler in GitHub. Erforderliche Tests mitpushen, damit sie Teil der GitHub-Pipeline sind. Keine lokalen Gesamttests ausführen; der Gesamttest läuft über GitHub. Pushes erfolgen als Fire-and-forget: Pipeline-Läufe danach weder verfolgen noch Ergebnisse abwarten oder abrufen. Die GitHub-Pipeline und visuelle Browser-Spieltests überprüft der Nutzer. Lokal getestete Abläufe und etwaige Einschränkungen im Ergebnis nennen; ein Push allein gilt nicht als bestandener Pipeline-Test.
 
