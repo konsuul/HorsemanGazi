@@ -110,7 +110,8 @@ function laterSpawns(random){
 const regular=laterSpawns(.01);
 const repeated=laterSpawns(.99);
 assert.ok(regular.length>=5);
-assert.deepEqual(regular.map(spawn=>spawn.slice(0,2)),repeated.map(spawn=>spawn.slice(0,2)),'Typen und Startzeiten sind fest geplant');
-assert.ok(regular.every((spawn,i)=>Math.abs(spawn[2]-repeated[i][2])<6),'Eintrittshöhen stimmen abzüglich der Flugbewegung überein');
+assert.deepEqual(regular.map(spawn=>spawn[0]),repeated.map(spawn=>spawn[0]),'Die Startzeiten der Basarwellen bleiben fest geplant');
+assert.notDeepEqual(regular.map(spawn=>spawn[1]),repeated.map(spawn=>spawn[1]),'Die Gegnertypen variieren mit der Zufallsauswahl');
+assert.ok(regular.some((spawn,i)=>Math.abs(spawn[2]-repeated[i][2])>=6),'Die Zufallsauswahl variiert die Eintrittshöhen');
 
 console.log('OK: Einstiegswellen, erreichbare erste Karte, Einstieg ohne Hinweise und garantierter erster Waffenwein.');
