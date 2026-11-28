@@ -1,6 +1,6 @@
 # Pfert – Spielarchitektur
 
-Stand der Einzelspieler-Implementierung in Version 1.1.16. Die Formeln beziehen sich auf Spielzeit in Sekunden, Positionen in Canvas-Pixeln und intern ungerundete Schadenswerte. Die [Spielanleitung](README.md) beschreibt die Bedienung. Anforderungen und offene Balancefragen stehen in der [Roadmap](ROADMAP.md).
+Stand der Einzelspieler-Implementierung in Version 1.1.17. Die Formeln beziehen sich auf Spielzeit in Sekunden, Positionen in Canvas-Pixeln und intern ungerundete Schadenswerte. Die [Spielanleitung](README.md) beschreibt die Bedienung. Anforderungen und offene Balancefragen stehen in der [Roadmap](ROADMAP.md).
 
 ## Einstiegspunkte
 
@@ -41,6 +41,8 @@ Die Hauptrunde hält währenddessen Uhren, Begegnungen, Funde und Kampf-Effekte 
 Der Korridor bewegt sich mit 145 px/s. Seine Querschnitte bestimmen sowohl die gezeichnete Ober- und Unterkante als auch die Kollision über die ganze Breite von Pfert, inklusive der Profilknicke. Zwischen dem aufgeweiteten Ein- und Ausflug beträgt die lichte Höhe 140 px. Beide Richtungsachsen verwenden die normale Flugsteuerung. Bei Wandkontakt greift der übliche Trefferschutz. Pfert bleibt im freien Querschnitt und wird bei einem Treffer zur Mitte zurückgesetzt. Beim Rückwechsel schützt ein kurzes Trefferfenster von mindestens 0,8 s vor den wieder anlaufenden Gefahren.
 
 ## Begegnungen und Schwierigkeitsanstieg
+
+Ab 1.1.17 werden sämtliche unten beschriebenen Gegner- und Boss-HP nach der bisherigen Rundung mit 2 multipliziert. Dies gilt auch für Eliten, Einführungswellen, Formationen, Maschinen, seltene Gegner, Blocker und Patrouillen. Rückwärtige Gegner haben 8 statt 4 HP. Aktuelle HP und Maximal-HP erhalten denselben Faktor. Die folgenden Tabellen und Beispielrechnungen zeigen die Ausgangswerte vor dieser Verdopplung.
 
 - Fünf Hauptgebiete wechseln alle 180 s Hauptspielzeit. Die ersten 90 s verwenden `introWaves`. Weitere feste Wellen liegen im Basar von 4:00 bis 5:00 vor dem ersten Boss und ab 12:00 bis 12:28 nach zwei gestarteten Hauptbossen. Außerhalb dieser Abschnitte tickt das reguläre Spawnbudget mit `(25 + 125 × min(t / 1200, 1)) / 60` pro Sekunde. Nach dem ersten Großwesir-Sieg kommt der Faktor 0,85 hinzu. Im Hauptspiel schaltet die Zeit alle 32 s einen weiteren Grundtyp frei, bis alle zehn Typen verfügbar sind.
 - Hinterhalt, Blocker und Blockerpatrouillen laufen über eigene Zeitpläne. Fünf Bezirksformationen beginnen mit einer 1,6-s-Warnung, erstmals bei 2:12. Fällige Formationen werden bei Boss, Portal oder Sternenpost übersprungen. Die Sternenpost wartet auf eine freie Strecke. Ab 1:40 können Maschinen reguläre Spawns ersetzen. Seltene Sondergegner rotieren aus einem gemischten Vorrat, die Zeit bis zum nächsten beträgt 120–145 s.

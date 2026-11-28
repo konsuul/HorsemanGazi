@@ -668,7 +668,7 @@ for(const pressure of [0,1])for(const [index,id,baseHp] of [
  const weight=boss.parts.reduce((sum,part)=>sum+(part.weight||1),0);
  const hpPool=baseHp*(1+pressure*(id===5||id===6?.33:.3))*11.25*({0:.35,1:.39,6:.155}[id]||1);
  for(const part of boss.parts){
-  const segmentHp=Math.ceil(hpPool*(part.weight||1)/weight)*1.2;
+  const segmentHp=Math.ceil(hpPool*(part.weight||1)/weight)*1.2*2;
   assert.ok(Math.abs(part.hp-segmentHp*(id===5?.6:1))<1e-9);
  }
  assert.equal(boss.hp,boss.parts.reduce((sum,part)=>sum+part.hp,0));

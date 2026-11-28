@@ -2365,7 +2365,7 @@ function spawnLaterMainWaves(previousTime){
  }
 }
 function enemy(i,y){
- const elite=t>120&&Math.random()<Math.min(.22,.06+t/4500), hp=Math.round([2,3,4,5,4,6,6,9,9,14][i]*(1+threat*enemyHealthThreatScale)*(elite?1.4:1))*(elite?1:.9);
+ const elite=t>120&&Math.random()<Math.min(.22,.06+t/4500), hp=Math.round([2,3,4,5,4,6,6,9,9,14][i]*(1+threat*enemyHealthThreatScale)*(elite?1.4:1))*(elite?1:.9)*2;
  const sizes=[[42,42],[56,46],[54,34],[46,54],[58,34],[46,58],[60,44],[52,54],[60,48],[78,62]][i];
  const unit={i,x:W+sizes[0]/2+8,y:y??270,w:sizes[0],h:sizes[1],hp,max:hp,age:0,fire:rand(1,2.8),speed:rand(65,100)+Math.min(t/20,90),phase:rand(0,6),flash:0,elite,slow:0,slowTime:0,burnLife:0,burnDps:0};
  enemies.push(unit);
@@ -2386,7 +2386,7 @@ function spawnRearWave(previousTime){
  const lanes=rearLanes.filter(y=>Math.abs(y-player.y)>=90);
  for(const y of lanes.slice(0,2)){
   const unit=enemy(4,y);
-   Object.assign(unit,{rear:true,x:-unit.w/2-8,speed:195,elite:false,hp:4,max:4});
+   Object.assign(unit,{rear:true,x:-unit.w/2-8,speed:195,elite:false,hp:8,max:8});
  }
 }
 function updateFormation(previousTime){
@@ -2479,7 +2479,7 @@ function spawnBlocker(previousTime){
  const index=blockerOffsets.findIndex(offset=>previousTime<cycleStart+offset&&t>=cycleStart+offset);
  if(index<0||enemies.some(unit=>unit.blocker))return;
  const unit=enemy(9,(cycle+index)%2===0?205:395);
- const hp=Math.round(55*(1+threat*enemyHealthThreatScale));
+ const hp=2*Math.round(55*(1+threat*enemyHealthThreatScale));
  Object.assign(unit,{blocker:true,lifetime:blockerDuration,x:W+165+8,w:330,h:210,speed:24,elite:false,hp,max:hp});
 }
 function spawnBlockerPatrol(dt){
@@ -2491,7 +2491,7 @@ function spawnBlockerPatrol(dt){
  if(!blockerPatrolQueue.length)blockerPatrolQueue=blockerPatrols.slice();
  const index=Math.floor(Math.random()*blockerPatrolQueue.length);
  const [patrol]=blockerPatrolQueue.splice(index,1);
- const unit=enemy(9,patrol.fromY),hp=Math.round(patrol.hp*(1+threat*enemyHealthThreatScale));
+ const unit=enemy(9,patrol.fromY),hp=2*Math.round(patrol.hp*(1+threat*enemyHealthThreatScale));
  const edge=patrol.side===1?W+patrol.w/2+8:-patrol.w/2-8;
  Object.assign(unit,{blocker:true,patrol,edge,x:edge,w:patrol.w,h:patrol.h,hp,max:hp,
   elite:false,lifetime:patrolDuration,sweepTime:0});
@@ -2517,7 +2517,7 @@ function spawnRareEnemy(y){
    [rareEnemyQueue[i],rareEnemyQueue[j]]=[rareEnemyQueue[j],rareEnemyQueue[i]];
   }
  }
- const rareEnemy=rareEnemyQueue.pop(),hp=8*(1+threat*enemyHealthThreatScale);
+ const rareEnemy=rareEnemyQueue.pop(),hp=16*(1+threat*enemyHealthThreatScale);
  enemies.push({i:0,rareEnemy,x:W+38,y,w:60,h:54,hp,max:hp,age:0,fire:1.45,
   speed:112,phase:0,flash:0,elite:false,slow:0,slowTime:0,burnLife:0,burnDps:0});
  nextRareEnemy=t+rand(120,145);
@@ -3020,7 +3020,7 @@ function end(died=true,victory=false){
 function setupSegments(b){
  const calibratedHp={0:.35,1:.39,6:.155};
  const baseHealth=b.max*12.5*.9*(calibratedHp[b.i]||1);
- const healthMultiplier=bossHealthMultiplier*(b.i===5?.6:1);
+ const healthMultiplier=2*bossHealthMultiplier*(b.i===5?.6:1);
  const layout=PfertArt.bossLayout(b.i),weight=layout.reduce((sum,p)=>sum+(p.weight||1),0);
  b.parts=layout.map(part=>{
   const xs=part.points.map(point=>point[0]),ys=part.points.map(point=>point[1]);

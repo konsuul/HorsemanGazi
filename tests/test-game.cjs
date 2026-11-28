@@ -328,7 +328,7 @@ for(let i=0;i<5;i++){reset();a.get().player.weapon=i;a.get().player.effects[i]=1
 reset();a.get().player.effects[1]=18;shoot(1);assert.equal(a.get().bullets.length,5,'Weißwein geladen: fünf Richtungen');
 reset();a.get().player.effects[0]=18;shoot(1);assert.ok(a.get().bullets[0].blast,'Rotwein geladen: Flächentreffer');
 reset();a.get().player.effects[3]=18;a.enemy(0);let target=a.get().enemies[0];target.x=400;target.y=268;target.speed=0;target.hp=.1;shoot();a.update(.01);assert.equal(a.get().enemies.length,0,'Laser trifft Gegner');
-for(let i=0;i<10;i++){reset();a.enemy(i);let e=a.get().enemies[0];assert.ok(e.hp>=1.8,'Gegnerleben mit 10 % Abzug');e.x=135;e.y=270;e.speed=0;e.fire=999;a.update(.01);assert.equal(a.get().hearts,4,'Gegnerkontakt '+i);reset();a.enemy(i);e=a.get().enemies[0];e.x=400;e.y=270;e.speed=0;e.fire=999;e.hp=1;a.get().bullets.push(bullet(400,270));a.update(.01);assert.equal(a.get().enemies.length,0);assert.equal(a.get().deaths.length,1,'Todesanimation');a.render()}
+for(let i=0;i<10;i++){reset();a.enemy(i);let e=a.get().enemies[0];assert.ok(e.hp>=3.6,'Verdoppelte Gegnerleben');e.x=135;e.y=270;e.speed=0;e.fire=999;a.update(.01);assert.equal(a.get().hearts,4,'Gegnerkontakt '+i);reset();a.enemy(i);e=a.get().enemies[0];e.x=400;e.y=270;e.speed=0;e.fire=999;e.hp=1;a.get().bullets.push(bullet(400,270));a.update(.01);assert.equal(a.get().enemies.length,0);assert.equal(a.get().deaths.length,1,'Todesanimation');a.render()}
 for(let i=0;i<10;i++){reset();a.enemy(i);const e=a.get().enemies[0];e.x=650;e.speed=0;e.fire=0;a.update(.01);assert.ok(a.get().shots.length,'Gegnerangriff '+i)}
 for(let i=0;i<5;i++){reset();for(let j=0;j<=i;j++)a.startBoss();a.get().boss.fire=0;a.update(.01);assert.ok(a.get().shots.length);a.render();defeatBoss()}
 reset();a.get().orbs.push({x:300,y:400,w:16,h:16,value:3,age:0});a.setTime(419.99);a.setNextBoss(600);a.update(.02);assert.ok(a.get().golden);let q=a.get();q.golden.x=500;q.golden.y=270;q.bullets.push(bullet(500,270));press();a.update(.01);assert.equal(a.get().player.charging,false,'Ladeangriff abgebrochen');finishTransition();assert.equal(a.get().secret,true);assert.equal(a.get().orbs.length,1,'Orb bleibt beim Eintritt');const mainTime=a.get().t;a.update(.1);assert.equal(a.get().t,mainTime);a.render();a.setSecretTime(44.99);a.update(.02);assert.equal(a.get().boss.i,5);a.render();defeatBoss();finishTransition();assert.equal(a.get().secret,false);assert.ok(a.get().orbs.some(o=>o.value===3),'Orb bleibt bei Rückkehr');a.update(.01);assert.ok(a.get().t>mainTime);assert.equal(a.get().golden,null);
@@ -636,7 +636,7 @@ reset();a.enemy(9);e=a.get().enemies[0];e.x=700;e.fire=0;a.update(.01);let lob=a
  const unit=a.enemy(0);
  const {threat}=a.get();
  assert.ok(threat>0);
- assert.equal(unit.max,Math.round(2*(1+threat*.9)*(unit.elite?1.4:1))*(unit.elite?1:.9));
+ assert.equal(unit.max,Math.round(2*(1+threat*.9)*(unit.elite?1.4:1))*(unit.elite?1:.9)*2);
 }
 // Minute 14 takes the distinct second route and preserves the main schedule.
 reset();a.setFirstSeen(true);a.setTime(839.99);a.setNextBoss(900);a.update(.02);q=a.get();assert.equal(q.golden.kind,2,'Grubenlampe bei Minute 14');q.golden.x=500;q.golden.y=270;q.bullets.push(bullet(500,270));a.update(.01);finishTransition();assert.equal(a.get().secretType,2);const returnTime=a.get().t;a.setSecretTime(59.99);a.update(.02);assert.equal(a.get().boss.i,6);a.render();defeatBoss();finishTransition();assert.equal(a.get().secret,false);assert.equal(a.get().nextBoss,900);assert.equal(a.get().t,returnTime);a.update(.01);assert.equal(a.get().golden,null,'zweiter Zugang erscheint nur einmal');
@@ -809,7 +809,7 @@ for(const weapon of [-1,3]){
  boss.fire=0;
  const layout=a.art.bossLayout(boss.i);
  const totalWeight=layout.reduce((sum,part)=>sum+(part.weight||1),0);
- const expected=layout.map(part=>Math.ceil(90*12.5*.9*.35*(part.weight||1)/totalWeight)*1.2);
+ const expected=layout.map(part=>Math.ceil(90*12.5*.9*.35*(part.weight||1)/totalWeight)*1.2*2);
  assert.deepEqual(Array.from(boss.parts,part=>part.max),Array.from(expected),'Kalibrierte Segmentlebenspunkte');
  assert.equal(boss.max,boss.parts.reduce((sum,part)=>sum+part.hp,0));
  a.update(.01);
