@@ -16,6 +16,10 @@ Jeder Punkt hat eine feste ID direkt über seinem Eintrag. IDs beim Ergänzen, V
 
 - [ ] **Basarwachen ohne Texte intuitiv erkennbar machen.** „Wache 1/2“ nicht durch Ziffern, Striche oder andere Zählzeichen ersetzen. Wachen und Anführer durch sichtbares Verhalten und ihre Beziehung zueinander unterscheiden, etwa durch ein am Gegner befestigtes Eskortenband, das beim Abschuss einer Wache sichtbar nachgibt. Die Darstellung darf keine Unverwundbarkeit vortäuschen. In einem kurzen Spieltest prüfen, ob jemand ohne Erklärung erkennt, dass beide Wachen vor dem Anführer fallen sollen. Keine eingeblendeten Texte im Spielfeld; die Regel in den Entwicklungsvorgaben festhalten. Bannerbänder und Wegfall beider Verbindungen lokal geprüft. Die Verständlichkeit ohne Erklärung im menschlichen Spieltest ist offen.
 
+#### 1.3
+
+- [ ] **Dynamischer vertikaler Flugraum im ganzen Spiel.** Das Spielfeld kann höher sein als der sichtbare Ausschnitt. Die Kamera folgt Pferts Auf- und Abstieg sanft; das HUD bleibt fest. Jeder Abschnitt definiert seine sichtbaren oberen und unteren Fluggrenzen im selben System: weiter Himmel am Bosporus, wechselnde Dächer und Mauern im Basar, enge Felsprofile im Schmugglerstollen und breite Bossarenen. Engstellen rechtzeitig zeigen und einen erreichbaren Durchflug offenhalten. Erster Umsetzungsschritt: ein Basar-Übergang mit gemeinsamem Geländeprofil für Darstellung und Kollision; Zielwahl, Geschosse und Warnsignale am tatsächlichen Kameraausschnitt ausrichten. Danach abschnittsweise ausrollen. Keine neuen Eingaben oder Texte im Spielfeld.
+
 ### Stage 2 · Pferteranch
 
 Stage 1 bleibt als manueller Pfert-Run spielbar. Stage 2 baut darauf auf: **Eier finden → Pfohlen aufziehen → Anatolien-Missionen → Berufe meistern → Fame sammeln**. Die folgende Reihenfolge ist verbindlich für die Umsetzung. Zahlen außerhalb der Brutzeiten sind Startwerte für Spieltests.
@@ -71,13 +75,17 @@ Stage 1 bleibt als manueller Pfert-Run spielbar. Stage 2 baut darauf auf: **Eier
 
 - [ ] **Ansturm in eine Käsekiste locken.** Vorschlag: In einer einzelnen Basarwelle hängt eine optional erreichbare Käsekiste. Pfert stellt sich vor die Kiste, lässt einen Gegner seine Position erfassen und weicht seitlich aus. Nur dessen festgelegter Ansturm bricht die Kiste auf und gibt einen Schutzschild für den laufenden Run frei. Die Kiste selbst verursacht keinen Kontaktschaden; Kistenrisse und Ansturmzeichen erklären die Gelegenheit ohne Spielfeldtext. Einfache Ausweichroute offenlassen, keine Zusatztaste und keine weiteren Spawns. Erster Umfang: eine Kiste, ein bestehendes Flugprofil, ein bereits vorhandener Schild-Drop. [Ansturm in Pfert](ARCHITEKTUR.md) · [Arcade-Inspiration: Gegner als Vorteil in Darius Gaiden](https://store.steampowered.com/app/1638330/Darius_Cozmic_Collection_Arcade/).
 
+##### 3.3.1
+
+- [ ] **Variante: Schild-Stürmer am Dachfirst.** Der Gegner kündigt den Ansturm sichtbar an und legt sich dann auf seine Spur fest. Pfert lockt ihn auf seine Flughöhe und wechselt am Dachfirst die Spur. Nur wenn der festgelegte Ansturm kontaktfrei vorbeigeht, wird der optionale Schutzschild für den laufenden Run freigegeben. Ein Abschuss allein löst diesen Bonus nicht aus. Damit reichen automatisches Zielen und Feuern für die Zusatzbelohnung nicht aus; die vorhandenen Schusshilfen und der Käserausch bleiben wirksam. Sichere Ausweichroute ohne Pflichtmanöver offenlassen. Baut auf 1.3 und dem Flugprofil sowie dem Schild-Drop aus 3.3 auf; eine Basarwelle genügt für den ersten Entwurf. Kein Menschennachweis und keine neue Eingabe.
+
 #### 3.4
 
-- [ ] **Basar-Eskorte mit EP statt nur Punkten belohnen.** Vorschlag: Wer erst beide Bannerverbindungen löst und danach den Anführer besiegt, erhält zusätzlich drei normale EP-Orbs direkt am Anführer. Die sichtbare Reihenfolge zahlt sich so in derselben Runde aus. Der Anführer bleibt jederzeit treffbar, und ein gleichzeitiger Käserausch-Abschuss zählt nicht als vollständige Reihenfolge. Kleine Änderung am bestehenden Eskortenbonus; keine Eingabe oder Spielfeldbeschriftung ergänzen. [Aktueller Bonus](${base}/Pfert/game.js#L1381-L1397).
+- [ ] **Basar-Eskorte mit EP statt nur Punkten belohnen.** Vorschlag: Wer erst beide Bannerverbindungen löst und danach den Anführer besiegt, erhält zusätzlich drei normale EP-Orbs direkt am Anführer. Die sichtbare Reihenfolge zahlt sich so in derselben Runde aus. Der Anführer bleibt jederzeit treffbar, und ein gleichzeitiger Käserausch-Abschuss zählt nicht als vollständige Reihenfolge. Kleine Änderung am bestehenden Eskortenbonus; keine Eingabe oder Spielfeldbeschriftung ergänzen. [Aktueller Bonus](https://github.com/konsuul/HorsemanGazi/blob/11c353a4a74c15a5143f00403828953a91e38b31/Pfert/game.js#L1381-L1397).
 
 #### 3.5
 
-- [ ] **Pfert bei reduzierter Bewegung sichtbar halten.** Vorschlag: Ist die Systemeinstellung für reduzierte Bewegung aktiv, die Figur nach einem Treffer nicht mehr ausblenden. Stattdessen zeigt eine ruhige Kontur an, wie lange der Schutz aktiv ist. Trefferpfeil, Kollisionsregeln und normale Animation bleiben unverändert. Kleine Darstellungsänderung ohne zusätzliche Eingabe oder Spielfeldtext. [Aktueller Blinkeffekt](${base}/Pfert/art.js#L1230-L1257).
+- [ ] **Pfert bei reduzierter Bewegung sichtbar halten.** Vorschlag: Ist die Systemeinstellung für reduzierte Bewegung aktiv, die Figur nach einem Treffer nicht mehr ausblenden. Stattdessen zeigt eine ruhige Kontur an, wie lange der Schutz aktiv ist. Trefferpfeil, Kollisionsregeln und normale Animation bleiben unverändert. Kleine Darstellungsänderung ohne zusätzliche Eingabe oder Spielfeldtext. [Aktueller Blinkeffekt](https://github.com/konsuul/HorsemanGazi/blob/11c353a4a74c15a5143f00403828953a91e38b31/Pfert/art.js#L1230-L1257).
 
 ### P2 · Übung und Wiederspielwert
 
