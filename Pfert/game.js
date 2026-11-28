@@ -1388,6 +1388,7 @@ function closeBaseSkills(){
  document.getElementById(state==='menu'?'start':'again')?.focus?.({preventScroll:true});
 }
 function bindHomeControls(){
+ document.getElementById('result-home')?.addEventListener('click',goToStartMenu);
  document.getElementById('ranch')?.addEventListener('click',showRanch);
  if(state==='menu'&&typeof PfertRanch!=='undefined'){
   ['start','ranch','talents'].forEach((id,i)=>document.getElementById(id)?.addEventListener('focus',()=>{homeSelection=i}));
@@ -1518,6 +1519,9 @@ window.addEventListener('keydown',e=>{
   e.preventDefault();if(!e.repeat)pauseGame();return;
  }
  if(!e.repeat&&(state==='menu'||state==='over')){
+  if(state==='over'&&(e.code==='Escape'||e.code==='Enter'&&e.target?.id==='result-home')){
+   e.preventDefault();goToStartMenu();return;
+  }
   if(e.code==='F9'&&e.shiftKey){e.preventDefault();startDebugRun();return}
  }
  if(state==='debugResult'){
@@ -3012,7 +3016,8 @@ function end(died=true,victory=false){
   '<p class="roast">'+roasts[roast]+'</p><p class="comeback">'+comeback+'</p>':victory?'<h1>Abspann · Pascha besiegt</h1>':'<h1>Runde beendet</h1>')+
   '<p class="run-stats">'+numberLabel.format(score)+' Punkte · '+clock(runTime)+' überlebt · Stufe '+level+' · '+build+' Karten · '+player.skill.title+'</p>'+
   damageSummary()+(died&&player.fatalFrame?'<button id="inspect-hit">Trefferlupe öffnen · L / Y</button>':'')+flightSummary()+'<div class="result-actions"><button id="again">ICH BIN NOCH NICHT FERTIG →</button>'+
-  (metaAvailable?'<button id="talents">TALENTBAUM · '+metaData.points+' PUNKTE · T / B</button>':'')+'</div>'+
+  (metaAvailable?'<button id="talents">TALENTBAUM · '+metaData.points+' PUNKTE · T / B</button>':'')+
+  '<button id="result-home">Hauptmenü · Esc / Start</button></div>'+
   '<p class="hint">ENTER<span class="pad-only"> / '+padHint(0)+'</span></p>'+talentProgress+(results?bestTimeSummary(results.best)+scoreTable(results):'')+buildDetails();
  overlay.scrollTop=0;
  bindHomeControls();
@@ -4175,7 +4180,8 @@ function pollGamepad(now=Date.now()){
  }else if(state==='menu'||state==='over'){
   const dir=Number(right&&!padPrev.right||down&&!padPrev.down)-Number(left&&!padPrev.left||up&&!padPrev.up);
   if(dir&&state==='menu'&&typeof PfertRanch!=='undefined')selectHome(homeSelection+dir);
-  if(rage&&!padPrev.rage&&metaAvailable){showTalents();padBlocked=true}
+  if(state==='over'&&menu&&!padPrev.menu)goToStartMenu();
+  else if(rage&&!padPrev.rage&&metaAvailable){showTalents();padBlocked=true}
   else if(a&&!padPrev.a){
    if(state!=='menu'||!homeSelection)showBaseSkills();
    else if(homeSelection===1)showRanch();

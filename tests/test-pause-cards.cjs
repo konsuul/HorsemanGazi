@@ -198,4 +198,17 @@ a.hurt('contact');assert.equal(a.get().hearts,4);assert.equal(pilot.protectionCu
 pilot.inv=0;a.setHearts(1);a.hurt('contact');a.hurt('contact');
 assert.equal(a.get().state,'over');
 assert.equal(cues.filter(cue=>cue==='die').length,1);
+assert.match(dom.overlay.innerHTML,/id="result-home"/);
+dom['result-home'].onclick();
+assert.equal(a.get().state,'menu','Ergebnisbutton führt ins Hauptmenü');
+assert.equal(a.get().player,null);
+for(const input of ['Escape','Enter','controller']){
+ a.reset();press('Escape');dom['end-run'].onclick();dom['confirm-end'].onclick();
+ if(input==='controller'){poll();pressPad(9)}
+ else{
+  if(input==='Enter')focused=dom['result-home'];
+  press(input);
+ }
+ assert.equal(a.get().state,'menu','Hauptmenü über '+input);
+}
 console.log('OK: Pausen, Portal, Kartenangebote, Rundenabbruch, Herzverlust und einmaliger Todessound.');

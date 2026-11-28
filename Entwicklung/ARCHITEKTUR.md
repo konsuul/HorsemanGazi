@@ -1,6 +1,6 @@
 # Pfert – Spielarchitektur
 
-Stand der Einzelspieler-Implementierung in Version 1.1.17. Die Formeln beziehen sich auf Spielzeit in Sekunden, Positionen in Canvas-Pixeln und intern ungerundete Schadenswerte. Die [Spielanleitung](README.md) beschreibt die Bedienung. Anforderungen und offene Balancefragen stehen in der [Roadmap](ROADMAP.md).
+Stand der Einzelspieler-Implementierung in Version 1.1.20. Die Formeln beziehen sich auf Spielzeit in Sekunden, Positionen in Canvas-Pixeln und intern ungerundete Schadenswerte. Die [Spielanleitung](README.md) beschreibt die Bedienung. Anforderungen und offene Balancefragen stehen in der [Roadmap](ROADMAP.md).
 
 ## Einstiegspunkte
 
@@ -15,6 +15,8 @@ Stand der Einzelspieler-Implementierung in Version 1.1.17. Die Formeln beziehen 
 `index.html` lädt `sound → assets → art → meta → meta-data → ranch → ranch-art → game`. Die Skripte laufen direkt im Browser. `Pfert/` ist der vollständige Spielordner für ZIP und GitHub Pages. [Deployment](DEPLOYMENT.md)
 
 ## Rundenablauf und Zeitsystem
+
+Die Rundenauswertung bietet einen Hauptmenü-Button. Escape, Enter auf diesem Button oder Start am Controller führen ebenfalls ins Hauptmenü und räumen den beendeten Spielzustand auf.
 
 - Vom Menü oder der Rundenauswertung führt die Basisskill-Auswahl über `reset` zu `startRun('regular', skill)`. Der Start setzt Karten, Ausrüstung, Projektile, Gegner, Begegnungszähler und beide Uhren zurück. Das Pfert startet mit fünf Herzen, Stufe 1 und 10 XP bis zur ersten Karte. Die letzte Skill-Auswahl bleibt innerhalb derselben Seiteninstanz vorausgewählt.
 - `frame` fragt den Controller ab, begrenzt den Simulationsschritt auf 0,05 s und ruft `update` über `requestAnimationFrame` auf. `updateGameplay` läuft in `playing`. Kartenauswahl (`upgrade`), Pause samt Ausrüstung (`paused`), Talentbaum und Rundenauswertung halten die Simulation an. Fokusverlust setzt Bewegungs- und Tastenzustand zurück und pausiert die laufende Runde. Der Controller muss nach blockierten Zustandswechseln erst losgelassen werden.
