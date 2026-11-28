@@ -115,7 +115,7 @@ for(let index=0;index<10;index++){
  a.spawnRareEnemy(250);
  const enemy=scene().enemies.at(-1);
  rareNames.add(enemy.rareEnemy.name);
- a.damageEnemy(enemy,100,enemy.x,enemy.y);
+ a.damageEnemy(enemy,enemy.hp,enemy.x,enemy.y);
  assert.equal(scene().gearDrops.length,index+1);
 }
 assert.equal(rareNames.size,10);
@@ -123,10 +123,10 @@ assert.ok(scene().gearDrops.every(drop=>drop.x<=938&&drop.life===20));
 a.death(scene().enemies.at(-1));
 assert.equal(scene().gearDrops.length,10,'derselbe Gegner erzeugt nur einen Fund');
 const regular=a.enemy(0,250);
-a.damageEnemy(regular,100,regular.x,regular.y);
+a.damageEnemy(regular,regular.hp,regular.x,regular.y);
 for(const traits of [{elite:true},{blocker:true}]){
  const enemy=Object.assign(a.enemy(0,250),traits);
- a.damageEnemy(enemy,100,enemy.x,enemy.y);
+ a.damageEnemy(enemy,enemy.hp,enemy.x,enemy.y);
 }
 assert.equal(scene().gearDrops.length,10);
 reset();a.spawnRareEnemy(270);
