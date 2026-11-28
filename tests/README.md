@@ -9,7 +9,7 @@ GitHub Actions führt die Prüfungen vom Projektstamm aus.
 Tests passend zur Änderung auswählen; mehrere Bereiche bei Wechselwirkungen gemeinsam prüfen:
 
 - `node tests/test-encounters.cjs --flight-profiles` prüft Flugphasen, Frost, Kontakt und die Bannerbänder der Formation.
-- `node tests/test-balance-profile.cjs --boss-json` misst Sultan und Pascha mit drei festen Builds, identischem Startdruck pro Boss und reproduzierbaren Eingaben. Ergebnisse sind in der Architektur dokumentiert.
+- `node tests/test-balance-profile.cjs --boss-json` misst Sultan und Pascha mit drei festen Builds, identischem Startdruck pro Boss und reproduzierbaren Eingaben. Das Drei-Ziele-Profil vergleicht zusätzlich den Schaden mehrerer Kartenkombinationen, darunter Schusskopien mit Käsebruch und Splittergelage.
 - `node tests/test-encounters.cjs --permute` prüft die 13 neuen Regeln und die getrennten Trefferzonen der Kanne. Der reguläre Begegnungstest enthält diese Fälle ebenfalls.
 - `node tests/test-scoreboard.cjs`: Punktetafel, Sortierung und Speicherung.
 - `node tests/test-game.cjs`: Kampf, Waffen, Rückwärtsschaden, Suchraketenmaße, Unsterblichkeitsschalter, normale und spezielle Feuertimer, Karten, Gegner, Bosssegmente und Geheimlevel sowie Musikrotation (alle MP3-Dateien, neu gemischte Durchläufe und keine direkte Wiederholung am Rundenwechsel). Prüft auch das Anhalten und Fortsetzen der Hauptuhren im 30-sekündigen Präzisionsflug und die Basarwellen bis zum Boss anhand der Hauptspielzeit.

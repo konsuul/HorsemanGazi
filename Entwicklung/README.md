@@ -41,7 +41,7 @@ Vor jedem Run wählst du einen Basisskill. Der gewählte Angriff kehrt zurück, 
 | Glutkern | Brennen ab dem ersten Treffer. Elementarkarten können Ketten und Thermischen Schock ergänzen. |
 | Lichtlanze · Wind | Sofortiger, durchdringender Laserimpuls. Große Portion verbreitert ihn, Langer Abgang erhöht Schaden und Dauer. Echos feuern zusätzliche Laserimpulse. |
 
-Doppelter Käse und Streuflug erweitern die Abdeckung. Doppelter Käse verursacht mit den ersten beiden Eisfächer-Kopien je 11,52 % Grundschaden. Beim Erdbolzen, Glutkern, der Lichtlanze und bei Wein-Sonderangriffen liegen diese Werte vor Talentboni 15 % niedriger. Käsebruch-Splitter verursachen 12,6 % des auslösenden Schadens. Goldene Rinde gibt je Rang 5 Prozentpunkte kritische Trefferchance, Letzter Bissen 10 % Schaden gegen Ziele unter 35 % Leben.
+Doppelter Käse und Streuflug erweitern die Abdeckung. Doppelter Käse verursacht mit den ersten beiden Eisfächer-Kopien je 23,04 % Grundschaden. Beim Erdbolzen, Glutkern, der Lichtlanze und bei Wein-Sonderangriffen liegen diese Werte vor Talentboni 15 % niedriger. Käsebruch-Splitter verursachen 25,2 % des auslösenden Schadens. Goldene Rinde gibt je Rang 5 Prozentpunkte kritische Trefferchance, Letzter Bissen 10 % Schaden gegen Ziele unter 35 % Leben.
 
 ## Die 15 Waffen
 
@@ -87,7 +87,7 @@ Es gibt 45 Kartentypen einschließlich drei endlos wiederholbarer Verbesserungen
 - **Käsekarussell** ergänzt den automatischen Angriff um eine dauerhaft kreisende Käsekugel im Radius von 96 Pixeln mit 55 % des Schussschadens. Der reguläre Angriff feuert weiter geradeaus.
 - **Sprungkruste** gibt dem Schuss einen zusätzlichen Abpraller. Beim ersten Abpraller entsteht ein Splitter mit 21 % Schaden, der Spürnase und Schlangenlinie übernimmt. Der Hauptschuss kann zusätzlich Käsebruch auslösen.
 
-Sprungkruste wirkt auf den Standardschuss und seine Kartenkopien. Käsekarussell ist auch für die Lichtlanze verfügbar. Schnellgärung, Käsefondue und Fingerfertigkeit haben ein Viertel des normalen Ziehgewichts. Ab Minute 2 sind seltene Synergien mit passenden Grundkarten verfügbar. Ein gezogenes Angebot für Mondschmelze erscheint mit 25 % Wahrscheinlichkeit.
+Mit Sprungkruste prallen der Standardschuss und seine Kartenkopien ab. Nur der Hauptschuss erzeugt dabei einen Splitter. Auch Käsebruch und Splittergelage lösen bei Zusatzschüssen von Doppelter Käse, Streuflug, Doppelter Boden und Echokammer keine Splitter aus. Käsekarussell ist auch für die Lichtlanze verfügbar. Schnellgärung, Käsefondue und Fingerfertigkeit haben ein Viertel des normalen Ziehgewichts. Ab Minute 2 sind seltene Synergien mit passenden Grundkarten verfügbar. Ein gezogenes Angebot für Mondschmelze erscheint mit 25 % Wahrscheinlichkeit.
 
 ### Seltene Synergien
 

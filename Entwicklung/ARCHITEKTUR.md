@@ -1,6 +1,6 @@
 # Pfert – Spielarchitektur
 
-Stand der Einzelspieler-Implementierung in Version 1.1.14. Die Formeln beziehen sich auf Spielzeit in Sekunden, Positionen in Canvas-Pixeln und intern ungerundete Schadenswerte. Die [Spielanleitung](README.md) beschreibt die Bedienung. Anforderungen und offene Balancefragen stehen in der [Roadmap](ROADMAP.md).
+Stand der Einzelspieler-Implementierung in Version 1.1.16. Die Formeln beziehen sich auf Spielzeit in Sekunden, Positionen in Canvas-Pixeln und intern ungerundete Schadenswerte. Die [Spielanleitung](README.md) beschreibt die Bedienung. Anforderungen und offene Balancefragen stehen in der [Roadmap](ROADMAP.md).
 
 ## Einstiegspunkte
 
@@ -151,6 +151,8 @@ S1 gibt ×1,06. Käserausch gibt aktiv ×1,35 vor weiteren Talenten, Q10 im Raus
 | Obergrenzen | Höchstens 360 Spielerprojektile und 216 Feindgeschosse. Bei vollem Spielerpool räumt ein neuer physischer Hauptangriff dem Hauptschuss Platz ein. Lebensdauer und Spielfeldgrenzen entfernen verbrauchte Projektile. Laser haben eine eigene Liste. Die Darstellung behält Formen und Spuren auch bei hoher Dichte. |
 
 Die Elemente werden beim Abschuss in `elements` festgehalten. Frost addiert den neuen Anteil auf den noch unverlangsamten Rest, bis höchstens 65 % erreicht sind. Feuer setzt die Brenndauer auf 1,8 s vor Talentfaktoren und behält den höchsten anliegenden Brennschaden pro Sekunde. Normale Gegner brennen pro Simulationsschritt, Bosssegmente in gesammelten Ticks ab 0,25 s. `onHit` leitet Brennen, Frost, elektrische Ketten, Thermischen Schock und Splitter ein. Ketten suchen nacheinander reguläre Gegner im Radius 120 px, bei Waffen-Ketten 175 px, und beginnen bei 20 % bzw. 50 % des gespeicherten Schadens vor Kettenreaktion `1,9^Rang`. Erde liefert mindestens zwei Basissplitter. Käsebruch-Splitter übernehmen 25,2 % des auslösenden Schadens, andere Treffer-Splitter 21 %. Pro Treffer entstehen höchstens sieben Splitter und höchstens eine Kindgeneration.
+
+Kopien von Doppelter Käse, Streuflug, Doppelter Boden und Echokammer behalten Direktschaden und Elementareffekte. Sie erzeugen keine eigenen Splitter durch Treffer oder Sprungkruste. Hauptangriffe können weiterhin bei Treffern und beim ersten Abpraller splittern. Das gilt für Projektile und Laser einschließlich kopierter Wein-Sonderangriffe.
 
 Direkttreffer, Brennen, Splitter, Ketten und Flächenschaden haben eigene Pfade. Bei neuen Effekten die gewünschten Zielklassen ausdrücklich prüfen. `splash` und der Thermische Schock verteilen ihre Flächentreffer auf reguläre Gegner. Bosssegmente können direkt getroffen, verlangsamt und in Brand gesetzt werden. Suchraketen und Räumstrahl haben eigene Schadenspfade.
 

@@ -175,9 +175,9 @@ const cardDefs = [
  {id:'fanShot',icon:'⋔',title:'Streuflug',desc:'Zwei Fächerschüsse je Rang für Käseschüsse, Lichtlanze und Wein-Sonderangriffe. Je später der Platz unter den sechs Zusatzschüssen, desto geringer der Schaden.',max:2},
  {id:'snakeShot',icon:'∿',title:'Schlangenlinie',desc:'Standardgeschosse und Wein-Sonderangriffe schwingen.',max:3},
  {id:'seekShot',icon:'◎',title:'Spürnase',desc:'Standardgeschosse, Weinangriffe und Laser verfolgen Gegner.',max:3},
- {id:'breakShot',icon:'✣',title:'Käsebruch',desc:'Treffer erzeugen Splitter mit 25,2 % des auslösenden Schadens.',max:2},
+ {id:'breakShot',icon:'✣',title:'Käsebruch',desc:'Hauptangriffe erzeugen bei Treffern Splitter mit 25,2 % des auslösenden Schadens.',max:2},
  {id:'carousel',icon:'⟳',title:'Käsekarussell',desc:'Eine Käsekugel kreist dauerhaft um das Pfert. Der Basisschuss feuert weiter geradeaus.',max:1},
- {id:'bounceCrust',icon:'↱',title:'Sprungkruste',desc:'Standardschüsse prallen einmal zusätzlich ab. Beim ersten Abpraller löst sich ein Splitter.',max:1},
+ {id:'bounceCrust',icon:'↱',title:'Sprungkruste',desc:'Standardschüsse prallen einmal zusätzlich ab. Der Hauptschuss splittert beim ersten Abpraller.',max:1},
  {id:'damage',icon:'✦',title:'Käsereifung',desc:'24 % mehr Schaden je Rang, multipliziert mit anderen Effekten.',max:10},
  {id:'charge',icon:'ϟ',title:'Schnellgärung',desc:'+18 % Sonderangriffsschaden je Rang.',max:8},
  {id:'spread',icon:'⋔',title:'Flankenkäse',desc:'Zwei Flankenschüsse. 15 % Grundstärke plus 30 Prozentpunkte je Rang.',max:6},
@@ -197,7 +197,7 @@ const cardDefs = [
  {id:'rear',icon:'↤',title:'Rückendeckung',desc:'Ein Rückwärtsschuss mit 240 % Stärke je Rang.',max:4},
  {id:'guard',icon:'◈',title:'Wachsamer Mond',desc:'Die Abklingzeit des Schutzimpulses sinkt je Rang um 16 % der verbleibenden Zeit.',max:5},
  {id:'execute',icon:'✧',title:'Letzter Bissen',desc:'+20 % Schaden je Rang gegen Ziele unter 35 % Leben.',max:6},
- {id:'fork',icon:'⋏',title:'Splittergelage',desc:'Splitter erben Treffer-Effekte. Pro Treffer sind höchstens sieben Splitter möglich.',max:2,rare:true,requires:[['spread','pierce']]},
+ {id:'fork',icon:'⋏',title:'Splittergelage',desc:'Hauptangriffe verzweigen bei Treffern in bis zu sieben Splitter. Die Splitter erben Treffer-Effekte.',max:2,rare:true,requires:[['spread','pierce']]},
  {id:'cascade',icon:'ϟ',title:'Kettenreaktion',desc:'Ketten übertragen Frost und Glut und verursachen 90 % mehr Schaden je Rang.',max:3,rare:true,requires:[['chain']]},
  {id:'shatter',icon:'❄',title:'Thermischer Schock',desc:'Frost und Glut zünden eine Explosion mit 80 % Trefferschaden je Rang.',max:2,rare:true,requires:[['frost'],['ember']]},
  {id:'echoForge',icon:'»',title:'Echokammer',desc:'Kopiert jeden vierten Angriff. Ersetzt die Echo-Schüsse von Doppelter Boden.',max:1,rare:true,requires:[['echo']]},
@@ -265,9 +265,9 @@ const cardEffectLabels={
  fanShot:r=>r+' Fächerschüsse',
  snakeShot:(r,rank)=>'±'+numberLabel.format(r)+' / '+numberLabel.format(cardValues.snakeShot(rank,true))+' px (Geschoss / Laser)',
  seekShot:(r,rank)=>numberLabel.format(r)+' / '+numberLabel.format(cardValues.seekShot(rank,true))+' Lenkstärke (Geschoss / Laser)',
- breakShot:(r,rank)=>r+' Splitter · '+cardValues.breakShot(rank,true)+' zusätzlich bei Waffen-Splittern',
+ breakShot:(r,rank)=>r+' Splitter je Hauptangriff · '+cardValues.breakShot(rank,true)+' zusätzlich bei Waffen-Splittern',
  carousel:r=>r?'Dauerhafter Kreisflug + Basisschuss':'Kein Kreisflug',
- bounceCrust:r=>r?'+1 Abpraller · Splitter mit 21 % Schaden':'Kein Splitter beim Abprallen',
+ bounceCrust:r=>r?'+1 Abpraller · Splitter des Hauptschusses mit 21 % Schaden':'Kein Splitter beim Abprallen',
  damage:r=>'+'+percent(r-1)+' Schaden',
  charge:r=>'+'+percent(r)+' Sonderangriffsschaden',
  spread:r=>percent(r)+' Schaden je Flankenschuss',
@@ -287,7 +287,7 @@ const cardEffectLabels={
  rear:r=>percent(r)+' Schaden nach hinten',
  guard:r=>'−'+percent(1-r)+' Abklingzeit des Schutzimpulses',
  execute:r=>'+'+percent(r)+' Schaden gegen geschwächte Ziele',
- fork:r=>'+'+r+' Splitter je Treffer',
+ fork:r=>'+'+r+' Splitter je Treffer eines Hauptangriffs',
  cascade:r=>'+'+percent(r-1)+' Kettenschaden',
  shatter:r=>percent(r)+' Trefferschaden als Explosion',
  echoForge:r=>r?percent(r)+' Schaden je Waffenkopie':'Keine Waffenkopie',
@@ -2058,7 +2058,7 @@ function emitLightBeam(strength,width,life){
 function addLightBeamCopy(beam,scale,offset,angle=0,lifeScale=1){
  const life=beam.maxLife*lifeScale;
  beams.push({...beam,opacity:.8,damage:beam.damage*scale,offset,shotAngle:angle,angle,y:beam.y+offset,life,maxLife:life,
-  splitTargets:new Set(),hitTargets:beam.hitTargets?new Set():undefined});
+  cardCopy:true,splitTargets:undefined,hitTargets:beam.hitTargets?new Set():undefined});
 }
 function dischargeCartridge(){
  const index=nextCartridgeIndex();
@@ -2191,9 +2191,10 @@ function fireCharge(special=false){
    const angle=upgrades.fanShot?offset*.06:0;
    const b=emit(angle,style,extraShotScale(i));
    if(b){
-     if(i<upgrades.multiShot)b.damage*=doubleCheeseDamage;
-     b.y+=offset*12;if(id==='salvo')b.h*=1.7;applyShape(b);
-    }
+    b.cardCopy=true;
+    if(i<upgrades.multiShot)b.damage*=doubleCheeseDamage;
+    b.y+=offset*12;if(id==='salvo')b.h*=1.7;applyShape(b);
+   }
   }
  }else{
   const angles=style==='white'?(charged?[-.34,-.17,0,.17,.34]:[-.24,0,.24]):style==='rose'&&charged?[-.4,0,.4]:style==='speed'?[-.065,.065]:[0];
@@ -2214,17 +2215,17 @@ function fireCharge(special=false){
   for(let i=0;i<extra;i++){
    const scale=extraShotScale(i,true)*(i<upgrades.multiShot?doubleCheeseDamage:1);
    const side=i%2?1:-1,offset=side*(Math.floor(i/2)+1),angle=upgrades.fanShot?offset*.12:0;
-   if(primary.length&&bullets.length<bulletLimit){const b=primary[i%primary.length],cos=Math.cos(angle),sin=Math.sin(angle);bullets.push({...b,damage:b.damage*scale,y:b.y+offset*18,baseY:b.baseY===undefined?undefined:b.baseY+offset*18,vx:b.vx*cos-b.vy*sin,vy:b.vx*sin+b.vy*cos,phase:(b.phase||0)+angle,hit:new Set(),trail:[]})}
-   if(beamPrimary.length){const beam=beamPrimary[0];beams.push({...beam,damage:beam.damage*scale,offset:offset*18,splitTargets:new Set()})}
+   if(primary.length&&bullets.length<bulletLimit){const b=primary[i%primary.length],cos=Math.cos(angle),sin=Math.sin(angle);bullets.push({...b,cardCopy:true,damage:b.damage*scale,y:b.y+offset*18,baseY:b.baseY===undefined?undefined:b.baseY+offset*18,vx:b.vx*cos-b.vy*sin,vy:b.vx*sin+b.vy*cos,phase:(b.phase||0)+angle,hit:new Set(),trail:[]})}
+   if(beamPrimary.length){const beam=beamPrimary[0];beams.push({...beam,cardCopy:true,damage:beam.damage*scale,offset:offset*18,splitTargets:undefined})}
   }
  }
  if(upgrades.echoForge&&((player.attacks+1)%4===0)){
-  const primary=bullets.slice(firstNew,firstNew+2);for(const original of primary)for(const side of [-1,1])if(bullets.length<bulletLimit)bullets.push({...original,x:original.x-15,y:original.y+side*8,phase:(original.phase||0)+side*.4,damage:original.damage*cardValues.echoForge(upgrades.echoForge),life:original.life*.9,hit:new Set(),echoed:true});
+  const primary=bullets.slice(firstNew,firstNew+2);for(const original of primary)for(const side of [-1,1])if(bullets.length<bulletLimit)bullets.push({...original,cardCopy:true,x:original.x-15,y:original.y+side*8,phase:(original.phase||0)+side*.4,damage:original.damage*cardValues.echoForge(upgrades.echoForge),life:original.life*.9,hit:new Set(),echoed:true});
   if(beams.length>firstBeam){
    const original=beams[firstBeam];
    for(const side of [-1,1]){
     if(original.style==='light')addLightBeamCopy(original,cardValues.echoForge(upgrades.echoForge),side*20,0,.65);
-    else beams.push({...original,offset:side*20,damage:original.damage*cardValues.echoForge(upgrades.echoForge),life:original.life*.65,splitTargets:original.splitTargets?new Set():undefined});
+    else beams.push({...original,cardCopy:true,offset:side*20,damage:original.damage*cardValues.echoForge(upgrades.echoForge),life:original.life*.65,splitTargets:undefined});
     beams.at(-1).echoed=true;
    }
   }
@@ -2242,7 +2243,10 @@ function fireCharge(special=false){
    for(const side of [-1,1])addLightBeamCopy(beam,cardValues.echo(upgrades.echo),side*22);
   }else for(const angle of [-.1,.1]){
    const echo=addBullet(angle,'echo',charged,power,cardValues.echo(upgrades.echo));
-   if(!charged&&weapon<0)mutateStandardShot(echo);
+   if(echo){
+    echo.cardCopy=true;
+    if(!charged&&weapon<0)mutateStandardShot(echo);
+   }
   }
  }
  if(charged){player.metaAfterSpecial=3;const w1=.03*metaCount('W1',[1,2,3,4,6,7,8,9,11,12,14,15,17,18,19])+.06*metaCount('W1',[5,10])+.06*Number(owns('W1-21'));const meta=1+w1+(weapon>=0?.06*metaCount('W3',[5,10]):0)+(owns('W3-22')&&player.metaWeaponSpecial?.60:0)+(owns('W1-16')&&player.specialCount===1?.60:0)+(owns('W1-22')&&player.metaLastSpecial?.60:0)+(owns('W1-23')?1.80:0);const multiplier=(1+cardValues.charge(upgrades.charge)+cardValues.tempo(upgrades.tempo))*meta;for(const b of bullets.slice(firstNew)){b.damage*=multiplier;b.w*=3*(1+cardValues.blast(upgrades.blast));b.h*=3*(1+cardValues.blast(upgrades.blast))}for(const beam of beams.slice(firstBeam)){beam.damage*=multiplier;beam.width*=3*(1+cardValues.blast(upgrades.blast))}player.metaWeaponSpecial=false}
@@ -3074,7 +3078,7 @@ function traceBeam(beam,angle,length,dealsDamage){
   const split=beam.breakRank&&beam.splitTargets&&!beam.splitTargets.has(target)?beam.breakRank:0;
   if(split)beam.splitTargets.add(target);
   onHit({damage:amount,bossFactor:beam.bossFactor,style:'prism',vx:cos,vy:sin,charged:beam.charged,
-   elements:beam.elements,metaCritical:beam.metaCritical,breakRank:split,snakeRank:beam.snakeRank},target,x,y);
+   elements:beam.elements,metaCritical:beam.metaCritical,breakRank:split,snakeRank:beam.snakeRank,cardCopy:beam.cardCopy},target,x,y);
  };
  const source={charged:beam.charged,metaCritical:beam.metaCritical,vx:cos,vy:sin};
  for(const e of enemies){
@@ -3235,8 +3239,9 @@ function onHit(b,e,x,y){
   target.lastCharged=!!(b.charged||b.sourceCharged);damageEnemy(target,b.damage*(b.chain?.5:.2)*cardValues.cascade(upgrades.cascade)*(owns('A3-23')?2.50:1),target.x,target.y);applyAilment(b,target);
   showElementalHit({...elements,lightning:true},target,target.x,target.y);origin=target;
  }}
+ if(b.cardCopy||(b.generation||0)>=1)return;
  const baseSplit=Math.max(b.split||0,elements.earth?2:0),cardSplit=cardValues.breakShot(b.breakRank,baseSplit>0);
- const split=(b.generation||0)<1?Math.min(7,baseSplit+cardSplit+elements.forkBonus):0;
+ const split=Math.min(7,baseSplit+cardSplit+elements.forkBonus);
  if(split&&!b.fragmented&&Number.isFinite(b.vx)&&Number.isFinite(b.vy)){
   b.fragmented=true;const angle=Math.atan2(b.vy,b.vx);for(let i=0;i<split;i++){
    const child=addBullet(angle+(i-(split-1)/2)*.23,b.split?'prism':b.style,false,0,.5);
@@ -3652,7 +3657,7 @@ function updateGameplay(dt){
    // The traditional lane remains the rebound surface across the open arena.
    const edge=flightEdges(b.x),top=Math.min(80,edge.top+18),bottom=Math.max(510,edge.bottom-30);
    const wallTop=Math.max(top,edge.top+5),wallBottom=Math.min(bottom,edge.bottom-5);
-   if(b.y<wallTop||b.y>wallBottom){b.y=clamp(b.y,wallTop,wallBottom);b.vy=-b.vy;b.bounces--;if(b.crust)bounceCrustFragment(b)}
+   if(b.y<wallTop||b.y>wallBottom){b.y=clamp(b.y,wallTop,wallBottom);b.vy=-b.vy;b.bounces--;if(b.crust&&!b.cardCopy)bounceCrustFragment(b)}
   }
   b.stepX=b.x-previousX;b.stepY=b.y-previousY;
   if(starCave&&(projectileInCaveRock(b.x,b.y)||projectileInCaveRock((previousX+b.x)/2,(previousY+b.y)/2)))b.dead=true;

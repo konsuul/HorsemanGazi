@@ -557,7 +557,28 @@ testBossRocketTarget();
 equip(15);a.get().upgrades.seekShot=1;placeTarget(650,400);shoot();let tracking=a.get().bullets[0];a.update(.05);assert.ok(tracking.vy>0,'Weingeschoss verfolgt auch entfernten Gegner');
 for(const weapon of [0,1,2,3,4,6,7,8,9,10,11,12,13,14,15]){equip(weapon);for(const id of ['multiShot','fanShot','snakeShot','seekShot','breakShot'])a.get().upgrades[id]=1;shoot(1);const q=a.get(),attacks=q.bullets.length?q.bullets:q.beams;assert.ok(attacks.length>=4,'Wein-Sonderangriff vervielfacht '+weapon);assert.ok(attacks.every(b=>b.seekRank===1&&b.snakeRank===1&&b.breakRank===1),'Karteneffekte auf Wein-Sonderangriff '+weapon);a.render()}
 equip(3);a.get().upgrades.breakShot=1;let beamTarget=placeTarget(400,270,1000);shoot(1);a.update(.01);assert.equal(a.get().bullets.filter(b=>b.generation===1).length,2,'Sonderlaser splittert');for(let i=0;i<5;i++)a.update(.03);assert.ok(a.get().bullets.filter(b=>b.generation===1).length<=2,'Laser splittert je Ziel nur einmal');
-reset();for(const id of ['multiShot','fanShot','snakeShot','seekShot','breakShot'])a.get().upgrades[id]=1;let target9=placeTarget(400,320,1);shoot();assert.equal(a.get().bullets.length,4);assert.ok(a.get().bullets[1].vy<0&&a.get().bullets[2].vy>0);let shot9=a.get().bullets[1],vy9=shot9.vy;a.update(.05);assert.ok(shot9.vy>vy9,'Verfolgung lenkt zum Gegner');shot9.x=400;shot9.y=target9.y;a.update(.01);let fragments9=a.get().bullets.filter(b=>b.generation===1);assert.equal(fragments9.length,2);assert.ok(fragments9.every(b=>!b.seekRank&&!b.homing&&b.snakeRank===1));a.update(.01);assert.ok(a.get().bullets.every(b=>(b.generation||0)<=1),'keine weitere Splittergeneration');
+{
+ reset();
+ const {upgrades}=a.get();
+ Object.assign(upgrades,{multiShot:1,fanShot:1,snakeShot:1,seekShot:1,breakShot:1});
+ const target=placeTarget(400,320);
+ shoot();
+ const [main,copy,fan]=a.get().bullets;
+ assert.equal(a.get().bullets.length,4);
+ assert.ok(copy.vy<0&&fan.vy>0);
+ const initialVy=copy.vy;
+ a.update(.05);
+ assert.ok(copy.vy>initialVy,'Verfolgung lenkt die Kopie zum Gegner');
+ Object.assign(copy,{x:target.x,y:target.y});
+ a.update(.01);
+ assert.ok(target.hp<100&&target.slowTime>0,'Kopie trifft und überträgt Frost');
+ assert.ok(!a.get().bullets.some(b=>b.generation===1),'Kopie löst keinen Käsebruch aus');
+ Object.assign(main,{x:target.x,y:target.y});
+ a.update(.01);
+ const fragments=a.get().bullets.filter(b=>b.generation===1);
+ assert.equal(fragments.length,2,'Hauptschuss löst Käsebruch aus');
+ assert.ok(fragments.every(b=>!b.seekRank&&!b.homing&&b.snakeRank===1));
+}
 reset();for(const id of ['multiShot','fanShot','snakeShot','seekShot','breakShot'])a.get().upgrades[id]=2;a.get().player.weapon=0;a.get().player.effects[0]=18;shoot();assert.equal(a.get().bullets.length,3);assert.ok(a.get().bullets.every(b=>!b.standardShot&&b.seekRank===2&&!b.breakRank));a.get().player.effects[0]=0;a.get().bullets.length=0;shoot();assert.equal(a.get().bullets.length,7,'Standardschuss nach Wein');a.get().bullets.length=0;shoot(1);assert.ok(a.get().bullets.every(b=>!b.standardShot),'Sonderangriff unverändert');
 equip(6);let e=placeTarget(400,268,1);shoot();a.get().bullets[0].x=400;a.update(.01);assert.ok(a.get().bullets.length>=3,'Prisma zerfällt in Splitter');
 equip(7);shoot();for(let i=0;i<13;i++)a.update(.05);assert.ok(a.get().bullets[0].vx<0,'Säge kehrt um');
@@ -904,11 +925,31 @@ for(const weapon of [-1,0,3]){
  assert.equal(attacks.filter(attack=>Math.abs(attack.damage-main*.34*factor)<1e-9).length,1);
 }
 {
+ reset();
+ const {player,upgrades}=a.get();
+ Object.assign(upgrades,{multiShot:2,fanShot:2,breakShot:2,fork:2,echoForge:1,bounceCrust:1});
+ player.attacks=3;
+ shoot();
+ const attacks=a.get().bullets.slice();
+ assert.equal(attacks.length,11);
+ for(const attack of attacks)Object.assign(attack,{x:350,y:74,vx:0,vy:-400});
+ a.update(.01);
+ assert.equal(a.get().bullets.filter(b=>b.generation===1).length,1,'Nur der Hauptschuss splittert beim Abpraller');
+ assert.ok(attacks.every(attack=>attack.vy>0),'Kopien prallen weiterhin ab');
+ const target=placeTarget(400,268,1000);
+ for(const attack of attacks)Object.assign(attack,{x:target.x,y:target.y,vx:0,vy:0});
+ const directDamage=attacks.reduce((sum,attack)=>sum+attack.damage,0);
+ a.update(.01);
+ assert.ok(Math.abs(target.hp-(1000-directDamage))<1e-9,'Alle elf Direkttreffer zählen');
+ assert.equal(a.get().bullets.filter(b=>b.generation===1).length,8,'Eine Abprall- und sieben Treffersplitter für die gesamte Salve');
+}
+{
  equip(6);
  const target=placeTarget(400,268,100);
- a.get().upgrades.breakShot=1;shoot(1);
+ Object.assign(a.get().upgrades,{breakShot:1,multiShot:1});shoot(1);
  const shot=a.get().bullets[0];
- shot.x=target.x;shot.vx=0;
+ const copy=a.get().bullets.at(-1);
+ for(const attack of [shot,copy])Object.assign(attack,{x:target.x,y:target.y,vx:0,vy:0});
  a.update(.01);
  const fragments=a.get().bullets.filter(b=>b.generation===1);
  assert.equal(fragments.filter(b=>b.damage===shot.damage*.21).length,5);

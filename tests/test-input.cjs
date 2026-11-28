@@ -180,14 +180,19 @@ reset();a.setXp(a.get().xpNeeded);a.update(.01);events.keydown({code:'KeyD',repe
 {
  a.reset(a.baseSkills[3]);a.setSpawn(999);a.setDrop(999);
  const {player,upgrades,beams}=a.get();
- Object.assign(upgrades,{carousel:1,multiShot:1,fanShot:1,echoForge:1});
+ Object.assign(upgrades,{carousel:1,multiShot:1,fanShot:1,echoForge:1,breakShot:1,fork:1});
  player.attacks=3;a.fireCharge();player.autoCooldown=Infinity;
  assert.equal(beams.length,6);
  assert.deepEqual(Array.from(beams.slice(1,4),b=>b.shotAngle),[0,-.09,.09]);
  assert.ok(beams.slice(1).every(b=>b.opacity===.8&&b.damage<beams[0].damage&&b.splitTargets!==beams[0].splitTargets));
  const flank=Object.assign(a.enemy(0,307),{x:600,y:307,w:20,h:20,speed:0,hp:100,max:100,fire:Infinity});
+ const center=Object.assign(a.enemy(0,268),{x:600,y:268,w:20,h:20,speed:0,hp:100,max:100,fire:Infinity});
  a.update(.05);
  assert.ok(flank.hp<100,'Ein Fächerstrahl trifft außerhalb der Spur des Hauptstrahls');
+ assert.ok(center.hp<100);
+ const fragments=a.get().bullets.filter(shot=>shot.generation===1);
+ assert.equal(fragments.length,4,'Der Hauptstrahl löst Käsebruch und Splittergelage aus');
+ assert.ok(fragments.every(shot=>shot.hit.has(center)),'Laser-Kopien lösen keine eigenen Splitter aus');
  assert.ok(beams[2].angle<0&&beams[3].angle>0,'Fächer behält seine eigenen Winkel');
 }
 {

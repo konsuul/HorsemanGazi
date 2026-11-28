@@ -97,6 +97,10 @@ Stage 1 bleibt als manueller Pfert-Run spielbar. Stage 2 baut darauf auf: **Eier
 
 - [ ] **Neue HP-Kurve im vollständigen Run prüfen.** Die gezielten Spiel- und Bossprüfungen liefen lokal. Die Auswirkung der HP-Kurve auf die Schwierigkeitsentwicklung über einen vollständigen Run ist offen.
 
+##### 3.6.2
+
+- [ ] **Schadensspitzen bei kombinierten Schusskarten senken.** In 1.1.16 erzeugen die Zusatzschüsse aus Doppelter Käse, Streuflug und Echo-Karten keine eigenen Splitter mehr. Im festen Drei-Ziele-Profil sank der Schaden von 18,0 auf 14,4 pro Sekunde. Die lokalen Regressionstests für Standardschüsse, Lichtlanze und Wein-Sonderangriffe sind bestanden. GitHub-Prüfung und Spielgefühl im Browser stehen aus.
+
 ### P2 · Übung und Wiederspielwert
 
 #### 4.1

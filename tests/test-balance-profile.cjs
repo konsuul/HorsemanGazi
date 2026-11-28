@@ -182,6 +182,7 @@ const bosses=[1,2].flatMap(id=>['frisch','typisch','stark'].map(build=>bossTrial
 const pressure=[
  ['Basis',{}],['Heilung',{healing:8}],['Komfort',{agility:3,guard:2,magnet:3}],
  ['Direktfeuer',{damage:4,fanShot:2,multiShot:2}],
+ ['Schusskopien und Splitter',{multiShot:2,fanShot:2,breakShot:2,fork:2,echoForge:1}],
  ['Synergie',{chain:2,cascade:2,frost:1,ember:1,shatter:2}]
 ].map(([name,cards])=>pressureTrial(name,cards));
 assert.ok(openings.every(run=>run.firstCard!==null&&run.firstCard<90&&run.collectedOrbs>0));
