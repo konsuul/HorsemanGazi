@@ -66,7 +66,8 @@ for(let step=0;step<1800;step++){
 }
 assert.deepEqual([...encountered],[0,3,4]);
 assert.equal(firstMinuteEnemies,25);
-assert.ok(firstCardAt>=3&&firstCardAt<=60,'Autofeuer und Orbs führen in der ersten Minute zur ersten Kartenwahl');
+// Doubled enemy HP delay kills for the stationary player to about 66.5 seconds.
+assert.ok(firstCardAt>=3&&firstCardAt<=75,'Autofeuer und Orbs führen trotz doppelter Gegner-HP innerhalb von 75 Sekunden zur ersten Kartenwahl');
 assert.equal(orbHints,0,'Kein Orb-Hinweis beim Einstieg');
 assert.ok(firstWine&&firstWine.i===15,'Ein Waffenwein erscheint bei ausgebliebenem Zufallsfund');
 assert.ok(firstWineLeft>=960,'Garantierter Waffenwein startet vollständig rechts außerhalb');
