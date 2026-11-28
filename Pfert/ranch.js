@@ -110,7 +110,6 @@ const PfertRanch=(()=>{
  function canStore(data){
   return data.eggs.length<maxEggs&&data.eggs.length+data.foals.length<maxFoals&&data.nextId<Number.MAX_SAFE_INTEGER-1;
  }
- const findTime=(rng=Math.random)=>15*60+rng()*5*60;
  function rollEgg(rng=Math.random){
   return {tier:rollTier(rng()).id,palette:Math.floor(rng()*palettes.length),pattern:Math.floor(rng()*patterns.length)};
  }
@@ -170,6 +169,6 @@ const PfertRanch=(()=>{
   const fame=data.foals.length*3+trained.length*24+data.missionFame;
   return {fame,trained:trained.length,jobs,unlocked:fame>=100&&trained.length>=3&&jobs>=2};
  }
- return {key,tiers,palettes,patterns,maxEggs,flightGoal,pointGoal,hatchClicks,isReady,load,save,findTime,rollEgg,canStore,collect,advance,crackEgg,tierOf,traits,careers,careOf,levelOf,train,chooseCareer,learn,standing};
+ return {key,tiers,palettes,patterns,maxEggs,flightGoal,pointGoal,hatchClicks,isReady,load,save,rollEgg,canStore,collect,advance,crackEgg,tierOf,traits,careers,careOf,levelOf,train,chooseCareer,learn,standing};
 })();
 if(typeof module!=='undefined')module.exports=PfertRanch;

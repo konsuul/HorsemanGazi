@@ -39,7 +39,7 @@ Stage 1 bleibt als manueller Pfert-Run spielbar. Stage 2 baut darauf auf: **Eier
 
 ##### 2.2.2
 
-- [ ] **Eierfund, Brut und Schlupf abnehmen.** Seit 1.1.25 erscheint pro regulärem Run höchstens ein zufälliges Ei ab 15 Minuten aktiver Flugzeit. Ab Fund zählen je Ei 20 Minuten Flugzeit und 5.000.000 Punkte. Zwei Balken zeigen den Fortschritt. Ein animierter Riss zeigt Schlupfbereitschaft an. Der dritte Klick lässt das Pfohlen schlüpfen. `node tests/test-ranch-yard.cjs` prüft Fund, Speicherung über mehrere Runs, Migration, Balken, Risseffekt und Schlupf. Pipeline und visuelle Abnahme stehen aus.
+- [ ] **Eierfund, Brut und Schlupf abnehmen.** Seit 1.1.28 kann pro regulärem Run ein seltener Gegner in den ersten 15 Minuten ein Ei tragen. Pixelschein, ortsfester Fund und HUD-Piktogramm begleiten die Aufnahme. Ab Fund zählen je Ei 20 Minuten Flugzeit und 5.000.000 Punkte. Zwei Balken zeigen den Fortschritt. Ein animierter Riss zeigt Schlupfbereitschaft an. Der dritte Klick lässt das Pfohlen schlüpfen. `node tests/test-ranch-yard.cjs` prüft Fund, Speicherung über mehrere Runs, Migration, Balken, Risseffekt und Schlupf. Pipeline und visuelle Abnahme stehen aus.
 
 ##### 2.3.1
 
@@ -56,7 +56,7 @@ Stage 1 bleibt als manueller Pfert-Run spielbar. Stage 2 baut darauf auf: **Eier
 
 ##### 2.6.1
 
-- [ ] **Zusammenspiel und Ranch-Balance prüfen.** Sichtbarkeit und Erreichbarkeit des Funds ab Minute 15 sowie die erforderliche Zahl typischer Runs für 5.000.000 Brutpunkte prüfen. Der Fortschritt soll ohne seltenes Pflichtei funktionieren. Anschließend Berufswahl und den Weg zur Fame-Schwelle prüfen.
+- [ ] **Zusammenspiel und Ranch-Balance prüfen.** Sichtbarkeit und Erreichbarkeit des Funds innerhalb der ersten 15 Minuten sowie die erforderliche Zahl typischer Runs für 5.000.000 Brutpunkte prüfen. Der Fortschritt soll ohne seltenes Pflichtei funktionieren. Anschließend Berufswahl und den Weg zur Fame-Schwelle prüfen.
 
 ## Vorschläge vom Dot
 

@@ -94,5 +94,24 @@ const PfertRanchArt=(()=>{
   }
   ctx.restore();
  }
- return {draw};
+ function carrierGlow(ctx,enemy){
+  const x=Math.round(enemy.x),y=Math.round(enemy.y);
+  for(const [reach,color] of [[15,'#ffc56e42'],[10,'#ffd48266'],[5,'#ffecab99']]){
+   const rx=Math.ceil(enemy.w/2)+reach,ry=Math.ceil(enemy.h/2)+reach;
+   ctx.fillStyle=color;
+   for(let dy=-ry;dy<=ry;dy+=3){
+    const dx=Math.round(rx*Math.sqrt(1-(dy/ry)**2));
+    ctx.fillRect(x-dx,y+dy,dx*2+1,Math.min(3,ry-dy+1));
+   }
+  }
+ }
+ function collectedBadge(ctx,item){
+  ctx.fillStyle='#806358';ctx.fillRect(316,17,27,29);
+  ctx.fillStyle='#253449';ctx.fillRect(317,18,25,27);
+  draw(ctx,item,329,31);
+  ctx.fillStyle='#d5ecaa';
+  ctx.fillRect(332,40,2,2);ctx.fillRect(334,42,2,2);
+  ctx.fillRect(336,40,2,2);ctx.fillRect(338,38,2,2);
+ }
+ return {draw,carrierGlow,collectedBadge};
 })();

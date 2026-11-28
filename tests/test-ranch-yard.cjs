@@ -52,10 +52,10 @@ const gameSource=source('game.js');
 const instrumented=gameSource.replace(/\}\)\(\);\s*$/,`
  globalThis.gameTest={drawRanchYard,pollGamepad,actors:()=>ranchYardActors,data:()=>ranchData,
   startRun,goToStartMenu,updateRanchClock,updateEggFind,update,drop:()=>ranchDrop,
-  setFlight:(time,find,hidden=false)=>{t=time;ranchFindAt=find;secret=hidden},
+  spawnRareEnemy,death,collected:()=>ranchCollectedEgg,
+  setDraw:(draw,hidden=false)=>{ranchCarrierDraw=draw;secret=hidden},
   setState:value=>{state=value},enterPrecision:()=>{precisionQueued=true;return startQueuedPrecisionFlight(0)},
   setScore:value=>score=value,setImmortal:value=>player.immortal=value,
-  positionEgg:(x,y)=>{ranchDrop.x=x;ranchDrop.y=y},
   catchEgg:()=>{ranchDrop.x=player.x;ranchDrop.y=player.y}};})();
 `);
 vm.runInContext(instrumented,world);
@@ -131,24 +131,31 @@ assert.doesNotMatch(markup,/Weinberg|Dorfmarkt|Selbst fliegen|aussenden/);
 events.keydown({code:'Escape'});
 assert.ok(controls.has('ranch'),'Escape kehrt aus dem Hof zurück');
 
-assert.equal(R.findTime(()=>0),900);
-assert.equal(R.findTime(()=>.5),1050);
-assert.ok(R.findTime(()=>.99999)<1200);
 const samples=[.995,.27,.79];
 assert.deepEqual({...R.rollEgg(()=>samples.shift())},{tier:'hengst',palette:1,pattern:3});
 
 gameTest.startRun('regular');
-gameTest.setFlight(1000,900);
+gameTest.setDraw(1,true);
+assert.equal(gameTest.spawnRareEnemy(270).ranchEgg,undefined);
+gameTest.setDraw(1);
 gameTest.updateRanchClock(899);
-gameTest.updateEggFind(0);
+assert.equal(gameTest.spawnRareEnemy(270).ranchEgg,undefined);
+const carrier=gameTest.spawnRareEnemy(270);
+assert.ok(carrier.ranchEgg);
 assert.equal(gameTest.drop(),null);
-gameTest.updateRanchClock(1);
-gameTest.setFlight(1000,900,true);
-gameTest.updateEggFind(0);
-assert.equal(gameTest.drop(),null);
-gameTest.setFlight(1000,900);
-gameTest.updateEggFind(0);
-assert.ok(gameTest.drop(),'Ei erscheint ohne einen Abschuss');
+carrier.x=530;carrier.y=270;
+const art=vm.runInContext('PfertRanchArt',world);
+const glow=[];
+art.carrierGlow({...paint({}),fillRect(x,y,w,h){glow.push({x,y,w,h})}},carrier);
+assert.equal(Math.min(...glow.map(rect=>rect.x)),485);
+assert.equal(Math.max(...glow.map(rect=>rect.x+rect.w)),576);
+assert.equal(Math.min(...glow.map(rect=>rect.y)),228);
+assert.equal(Math.max(...glow.map(rect=>rect.y+rect.h)),313);
+gameTest.death(carrier);
+assert.deepEqual([gameTest.drop().x,gameTest.drop().y],[530,270]);
+for(let i=0;i<60;i++)gameTest.updateEggFind();
+assert.deepEqual([gameTest.drop().x,gameTest.drop().y],[530,270]);
+assert.equal(gameTest.collected(),null);
 gameTest.setScore(2_000_000);
 gameTest.catchEgg();
 gameTest.updateEggFind(0);
@@ -157,19 +164,20 @@ const found=firstRun.eggs[1];
 assert.equal(found.points,0,'Punkte vor dem Aufsammeln zählen nur für schon vorhandene Eier');
 assert.equal(found.flight,0);
 assert.equal(firstRun.eggs[0].points,2_000_000);
-gameTest.updateRanchClock(400);
+assert.equal(gameTest.collected().palette,found.palette);
+const badge=[];
+art.collectedBadge({...paint({}),fillRect(x,y,w,h){badge.push({x,y,w,h})}},found);
+assert.ok(badge.some(rect=>rect.x===316&&rect.y===17));
+assert.equal(gameTest.spawnRareEnemy(270).ranchEgg,undefined);
+gameTest.updateRanchClock(401);
 gameTest.updateEggFind(0);
 assert.equal(gameTest.drop(),null,'Auch nach dem Einsammeln erscheint kein zweites Ei im Run');
 
 gameTest.startRun('regular');
-gameTest.setFlight(1000,900);
+assert.equal(gameTest.collected(),null);
+gameTest.setDraw(0);
 gameTest.updateRanchClock(900);
-gameTest.updateEggFind(0);
-assert.ok(gameTest.drop());
-gameTest.positionEgg(-40,80);
-gameTest.updateEggFind(0);
-gameTest.updateEggFind(0);
-assert.equal(gameTest.drop(),null,'Auch ein verpasstes Ei bleibt der einzige Fundversuch im Run');
+assert.equal(gameTest.spawnRareEnemy(270).ranchEgg,undefined,'Ab Minute 15 kommt kein neuer Träger');
 assert.equal(R.load(localStorage).data.eggs.length,2);
 assert.ok(R.isReady({...found,flight:R.flightGoal,points:R.pointGoal}));
 assert.ok(!R.isReady({...found,flight:R.flightGoal,points:R.pointGoal-1}));
@@ -186,16 +194,12 @@ events.pagehide();
 assert.equal(R.load(localStorage).data.active,beforeFlight+.5,'Haupt- und Präzisionsflug zählen, Pause zählt nicht');
 
 gameTest.startRun('debug');
-gameTest.setFlight(1000,900);
-gameTest.updateRanchClock(1500);
-gameTest.updateEggFind(0);
-assert.equal(gameTest.drop(),null);
+gameTest.setDraw(0);
+assert.equal(gameTest.spawnRareEnemy(270).ranchEgg,undefined);
 gameTest.startRun('regular');
 gameTest.setImmortal(true);
-gameTest.setFlight(1000,900);
-gameTest.updateRanchClock(1500);
-gameTest.updateEggFind(0);
-assert.equal(gameTest.drop(),null);
+gameTest.setDraw(0);
+assert.equal(gameTest.spawnRareEnemy(270).ranchEgg,undefined);
 
 gameTest.startRun('regular');
 gameTest.setScore(R.pointGoal);

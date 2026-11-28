@@ -948,7 +948,7 @@ let starRoute=null,nextStarRoute=100,starRouteIndex=0;
 let formation=null, arcadeFire=null;
 let flightStats;
 let ranchData=null,ranchStorage=null,ranchWritable=false,ranchSaveFailed=false,ranchDrop=null;
-let ranchRunTime=0,ranchSavedTime=0,ranchSavedScore=0,ranchCheckpointAt=0,ranchFindAt=Infinity;
+let ranchRunTime=0,ranchSavedTime=0,ranchSavedScore=0,ranchCheckpointAt=0,ranchCarrierDraw=Infinity,ranchCollectedEgg=null;
 let ranchActions=[],ranchSelection=0,ranchFoal=0,homeSelection=0;
 let ranchEgg=0,ranchYardTime=0,ranchYardFrame=-1,ranchYardActors=[];
 function loadRanch(){
@@ -986,22 +986,14 @@ function updateRanchClock(dt){
  ranchRunTime+=dt;
  if(ranchRunTime-ranchCheckpointAt>=5)checkpointRanch();
 }
-function updateEggFind(dt){
- if(secret||!ranchWritable||runMode!=='regular'||player.immortal)return;
- if(ranchRunTime>=ranchFindAt&&!arenaFlight()&&PfertRanch.canStore(ranchData)){
-  ranchFindAt=Infinity;
-  ranchDrop={...PfertRanch.rollEgg(),x:W+20,y:flyY(W,player.y,24),w:36,h:36};
- }
+function updateEggFind(){
  const egg=ranchDrop;
- if(!egg)return;
- egg.x-=110*dt;
- egg.y=flyY(egg.x,egg.y,24);
- if(hit(player,egg)&&checkpointRanch(egg)){
+ if(egg&&!secret&&hit(player,egg)&&checkpointRanch(egg)){
   ranchDrop=null;
+  ranchCollectedEgg=egg;
   sound('pickup');ring(egg.x,egg.y,'#f9dfac',42);
   notice=3;noticeText='EI GEFUNDEN · IN DER PFERDERANCH';
  }
- if(egg.x+egg.w/2<0)ranchDrop=null;
 }
 function selectRanchAction(i,focus=true){
  ranchSelection=(i+ranchActions.length)%ranchActions.length;
@@ -1171,8 +1163,8 @@ function renderRanch(message='',focus=true){
 }
 function startRun(mode,skill=baseSkills[0]){
  if(mode==='regular')loadRanch();
- ranchDrop=null;ranchRunTime=0;ranchSavedTime=0;ranchSavedScore=0;ranchCheckpointAt=0;
- ranchFindAt=mode==='regular'&&ranchWritable?PfertRanch.findTime():Infinity;
+ ranchDrop=null;ranchCollectedEgg=null;ranchRunTime=0;ranchSavedTime=0;ranchSavedScore=0;ranchCheckpointAt=0;
+ ranchCarrierDraw=mode==='regular'&&ranchWritable?Math.floor(rand(0,2)):Infinity;
  cameraY=0;
  precisionFlight=null;nextPrecisionAt=precisionStart;precisionQueued=false;precisionRouteIndex=0;
  starRoute=null;starCave=null;nextStarRoute=100;starRouteIndex=0;formation=null;arcadeFire=null;
@@ -1807,6 +1799,10 @@ function enemySpeed(e,dt=0){
 }
 function death(e){
  flightStats.enemies++;
+ if(e.ranchEgg){
+  const x=clamp(e.x,0,W),y=flyY(x,e.y,24);
+  ranchDrop={...e.ranchEgg,x,y,w:36,h:36};
+ }
  if(e.chain){
   if(!e.leader){
    e.chain.guards++;
@@ -2557,10 +2553,16 @@ const regularEntryLanes=[270,170,375,225,425,125,320,460,200,345,285];
 function spawnRareEnemy(y){
  if(!rareEnemyQueue.length)rareEnemyQueue=shuffled(rareEnemies);
  const rareEnemy=rareEnemyQueue.pop(),hp=16*(1+threat*enemyHealthThreatScale);
- enemies.push({i:0,rareEnemy,x:W+38,y,w:60,h:54,hp,max:hp,age:0,fire:1.45,
-  speed:112,phase:0,flash:0,elite:false,slow:0,slowTime:0,burnLife:0,burnDps:0});
+ const enemy={i:0,rareEnemy,x:W+38,y,w:60,h:54,hp,max:hp,age:0,fire:1.45,
+  speed:112,phase:0,flash:0,elite:false,slow:0,slowTime:0,burnLife:0,burnDps:0};
+ if(runMode==='regular'&&!secret&&!player.immortal&&ranchWritable&&ranchRunTime<900&&PfertRanch.canStore(ranchData)){
+  if(ranchCarrierDraw===0)enemy.ranchEgg=PfertRanch.rollEgg();
+  ranchCarrierDraw--;
+ }
+ enemies.push(enemy);
  nextRareEnemy=t+rand(120,145);
  notice=2;noticeText=rareEnemy.name.toUpperCase();
+ return enemy;
 }
 const starPaths=[[0,-95,10],[0,95,35],[-45,35,110],[65,0,-85]];
 function updateStarRoute(dt){
@@ -3843,7 +3845,7 @@ function updateGameplay(dt){
  if(power.shieldTime===0)power.shield=0;
  power.beamTime=Math.max(0,power.beamTime-dt);
  if(state!=='playing')return;
- updateEggFind(dt);
+ updateEggFind();
  for(const orb of orbs)if((orb.contractAngle===undefined||orb.age>=contractOrbBurstTime)&&(!orb.starBurst||orb.age>=starOrbFlightTime+starOrbPickupDelay)&&hit(player,orb)){const elite=orb.kind==='elite',bossOrb=orb.kind==='boss';const bonus=.03*(metaCount('B1',[5,10,11,12,14,15,17,18,19])+2*Number(owns('B1-21')))+(owns('B1-16')&&elite?.30:0)+(owns('B1-23')?.60:0)+(owns('Q5')&&player.overdrive>0?.15:0)+(elite?.03*metaCount('B3',[1,2,3,4,6,7,8,9]):0)+(bossOrb?.03*(metaCount('B3',[11,12,14,15,17,18,19])+2*Number(owns('B3-21'))):0)+(bossOrb&&owns('B3-13')?.45:0)+(owns('B3-23')?(elite||bossOrb?.90:-.10):0);xp+=orb.value*(1+bonus)*1.25*orbXpMultiplier*gearFactor('orbXp');orb.collected=true;player.metaOrbs=(player.metaOrbs||0)+1;const wave=(owns('B1-20')&&player.metaOrbs%25===0)||(bossOrb&&owns('B3-22'));if(wave){const radius=112.5+(owns('B1-22')?75:0),amount=damage(3+(owns('B1-22')?1.5:0));ring(player.x,player.y,'#80faff',radius);for(const e of enemies)if(e.hp>0&&Math.hypot(e.x-player.x,e.y-player.y)<radius)damageEnemy(e,amount,e.x,e.y)}}
  orbs=orbs.filter(orb=>!orb.collected&&orb.x+orb.w/2>=0);if(xp>=xpNeeded){offerCards();return}
  for(const p of pickups)if(!p.dead&&(hit(player,p)||p.forkJuice&&starRoute?.fork&&Math.abs(p.x-player.x)<25&&player.y>=110&&player.y<=250)){
@@ -4082,6 +4084,7 @@ function render(still=false){
    const amount=source.strength*(1-Math.sqrt(distanceSquared)/110);
    if(amount>strength){strength=amount;color=source.color}
   }
+  if(e.ranchEgg)PfertRanchArt.carrierGlow(c,e);
   PfertArt.enemy(c,e,levelIndex,secret?secretType:0,strength?{strength,color}:null);
   if(e.patrol?.sprite==='lantern')drawLanternArmor(e);
  }
@@ -4142,6 +4145,7 @@ function drawFlightHud(){
   if(flash>0&&!reducedMotion?.matches)drawDamageFrame();
   const weapon=activeWeapon();
   PfertArt.hud(c,{hearts,score,t,runTime,secret,secretType,secretTime,player,boss,arcadeFire,weapon,cartridges,wine:wineStatus(weapon),weaponNames,level,xp,xpNeeded,upgrades,build:collectedCards(),combo,comboRemaining:comboTime/comboWindow,threat,maxHearts:maxHearts(),talentPoints:metaTimePoints+metaBosses});
+  if(ranchCollectedEgg)PfertRanchArt.collectedBadge(c,ranchCollectedEgg);
  }
 }
 function selectHome(index){

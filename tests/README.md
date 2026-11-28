@@ -33,7 +33,7 @@ Tests passend zur Änderung auswählen; mehrere Bereiche bei Wechselwirkungen ge
 - `node tests/test-assets.cjs`: Asset-Laden, Fallbacks und Bildausschnitte. Mit `--ruhr` nur die Ruhrpott-Kulissen prüfen.
 - `node tests/test-balance.cjs`: Waffen-DPS-Vergleich.
 - `node tests/test-meta.cjs` und `node tests/test-meta-game.cjs`: Talentbaum, Speicherung und Talentwirkungen.
-- `node tests/test-ranch-yard.cjs`: Hof und Bedienung, einmaliger Eierfund ab Minute 15, zufällige Merkmale, persistenter Brutfortschritt über mehrere Runs, alte Spielstände, Fortschrittsbalken, Rissanimation und Schlupf nach drei Klicks.
+- `node tests/test-ranch-yard.cjs`: Hof und Bedienung, seltener Eiträger vor Minute 15, Pixelschein, ortsfester Fund, HUD-Piktogramm, zufällige Merkmale, persistenter Brutfortschritt, alte Spielstände, Fortschrittsbalken, Rissanimation und Schlupf nach drei Klicks.
 - `node tests/test-all.cjs`: vollständiger Testlauf in GitHub Actions. Er findet alle `test-*.cjs`-Suiten und führt auch die separaten Prüfungen für Kartenentfernung, Warnspuren, Formationen, Windschatten und Basarkarawane aus.
 
 GitHub Actions prüft zusätzlich den Spielstart, die Pause und das Fortsetzen in Chromium. Die dafür nötigen Browser-Abhängigkeiten installiert der Workflow auf dem Runner.

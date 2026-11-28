@@ -163,7 +163,7 @@ In der Basarformation führen Bannerbänder von beiden Wachen zum Anführer. Mit
 
 Ab 4:04 öffnet sich die Basar-Höhlengabel. Wähle vor der Felsspitze. Oben wartet Traubenmost vor dem regulären Basar-Boss. Unten bringen drei Siegel EP und Ausrüstung. Die Mittelwand trennt die Gänge nach dem Einflug.
 
-Im regulären Abenteuer kann nach mindestens 15 Minuten aktiver Flugzeit ein Ei in die Flugbahn geraten. Du kannst pro Run höchstens eins aufsammeln. Jedes Ei braucht ab seinem Fund 20 Minuten Flugzeit und 5.000.000 erspielte Punkte. Die beiden Balken unter der Weide zeigen, wie viel jeweils noch fehlt. Eier und Fortschritt werden über Runs hinweg gespeichert. Sobald ein Ei wiederholt einen Riss zeigt, klicke dreimal darauf oder bestätige seinen Listeneintrag dreimal. Das Pfohlen läuft danach in der Ranch herum.
+Im regulären Abenteuer verrät ein goldener Pixelschein einen seltenen Gegner, der innerhalb der ersten 15 Minuten ein Ei trägt. Schieße ihn ab und flieg zum liegen gebliebenen Ei. Es landet direkt in der Ranch. Ein Ei mit Haken in der oberen Leiste bestätigt den Fund. Pro Run kannst du höchstens ein Ei aufsammeln. Jedes Ei braucht ab seinem Fund 20 Minuten Flugzeit und 5.000.000 erspielte Punkte. Die beiden Balken unter der Weide zeigen, wie viel jeweils noch fehlt. Eier und Fortschritt werden über Runs hinweg gespeichert. Sobald ein Ei wiederholt einen Riss zeigt, klicke dreimal darauf oder bestätige seinen Listeneintrag dreimal. Das Pfohlen läuft danach in der Ranch herum.
 
 ## Die mechanische Karawane
 
