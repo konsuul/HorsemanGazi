@@ -50,7 +50,13 @@ const world=vm.createContext({
 for(const file of ['art.js','ranch.js','ranch-art.js','ranch-yard.js'])vm.runInContext(source(file),world);
 const gameSource=source('game.js');
 const instrumented=gameSource.replace(/\}\)\(\);\s*$/,`
- globalThis.gameTest={drawRanchYard,pollGamepad,actors:()=>ranchYardActors,data:()=>ranchData};})();
+ globalThis.gameTest={drawRanchYard,pollGamepad,actors:()=>ranchYardActors,data:()=>ranchData,
+  startRun,goToStartMenu,updateRanchClock,updateEggFind,update,drop:()=>ranchDrop,
+  setFlight:(time,find,hidden=false)=>{t=time;ranchFindAt=find;secret=hidden},
+  setState:value=>{state=value},enterPrecision:()=>{precisionQueued=true;return startQueuedPrecisionFlight(0)},
+  setScore:value=>score=value,setImmortal:value=>player.immortal=value,
+  positionEgg:(x,y)=>{ranchDrop.x=x;ranchDrop.y=y},
+  catchEgg:()=>{ranchDrop.x=player.x;ranchDrop.y=player.y}};})();
 `);
 vm.runInContext(instrumented,world);
 const {gameTest}=world,R=vm.runInContext('PfertRanch',world),yard=vm.runInContext('PfertRanchYard',world);
@@ -66,7 +72,8 @@ controls.get('ranch-close').click();
 
 const save=R.load(localStorage).data;
 const egg=R.collect(save,{tier:'otto',palette:2,pattern:3});
-R.advance(save,egg.hatchAt);
+R.advance(save,R.flightGoal,R.pointGoal);
+for(let i=0;i<R.hatchClicks;i++)assert.equal(R.crackEgg(save,egg.id),true);
 const foal=save.foals[0];
 const incubating=R.collect(save,{tier:'pleb',palette:1,pattern:2});
 save.cheese=4;
@@ -100,10 +107,13 @@ assert.equal(stored.get(R.key),before,'Hofbewegung und Wetter schreiben den Spie
 assert.equal(gameTest.data().active,save.active,'Hofzeit beeinflusst die Brutzeit nicht');
 
 clickActor(incubating.id);
-assert.match(markup,/Rauchblau · Raute · Schlüpft in 05:00/);
+assert.match(markup,/Rauchblau · Raute/);
+assert.match(markup,/Flugzeit · noch 20:00/);
+assert.match(markup,/Punkte · noch 5\.000\.000/);
+assert.equal(R.load(localStorage).data.eggs[0].clicks,0);
 assert.equal(focused,'ranch-animal-detail');
 events.keydown({code:'ArrowDown',preventDefault:noop});
-assert.equal(focused,'ranch-foal-'+foal.id);
+assert.equal(focused,'ranch-foal-'+foal.id,'Der nächste aktive Eintrag ist das Pfohlen');
 currentPad={id:'Xbox',mapping:'standard',axes:[],buttons:[]};
 gameTest.pollGamepad(now++);
 currentPad.buttons[0]={pressed:true};
@@ -117,19 +127,131 @@ assert.match(markup,/Pfohlen 1 · Stufe 1/);
 controls.get('ranch-train').click();
 assert.match(markup,/Pfohlen 1 · Stufe 2/);
 assert.equal(R.load(localStorage).data.cheese,2);
-controls.get('ranch-send-vineyard').click();
-assert.equal(actor(foal.id),undefined);
-assert.match(markup,/Auf Ausfahrt/);
-assert.equal(R.load(localStorage).data.mission.foal,foal.id);
-now+=46000;
-controls.get('ranch-claim').click();
-assert.equal(actor(foal.id).item.palette,2);
-assert.equal(R.load(localStorage).data.wine,4);
+assert.doesNotMatch(markup,/Weinberg|Dorfmarkt|Selbst fliegen|aussenden/);
 events.keydown({code:'Escape'});
 assert.ok(controls.has('ranch'),'Escape kehrt aus dem Hof zurück');
+
+assert.equal(R.findTime(()=>0),900);
+assert.equal(R.findTime(()=>.5),1050);
+assert.ok(R.findTime(()=>.99999)<1200);
+const samples=[.995,.27,.79];
+assert.deepEqual({...R.rollEgg(()=>samples.shift())},{tier:'hengst',palette:1,pattern:3});
+
+gameTest.startRun('regular');
+gameTest.setFlight(1000,900);
+gameTest.updateRanchClock(899);
+gameTest.updateEggFind(0);
+assert.equal(gameTest.drop(),null);
+gameTest.updateRanchClock(1);
+gameTest.setFlight(1000,900,true);
+gameTest.updateEggFind(0);
+assert.equal(gameTest.drop(),null);
+gameTest.setFlight(1000,900);
+gameTest.updateEggFind(0);
+assert.ok(gameTest.drop(),'Ei erscheint ohne einen Abschuss');
+gameTest.setScore(2_000_000);
+gameTest.catchEgg();
+gameTest.updateEggFind(0);
+const firstRun=R.load(localStorage).data;
+const found=firstRun.eggs[1];
+assert.equal(found.points,0,'Punkte vor dem Aufsammeln zählen nur für schon vorhandene Eier');
+assert.equal(found.flight,0);
+assert.equal(firstRun.eggs[0].points,2_000_000);
+gameTest.updateRanchClock(400);
+gameTest.updateEggFind(0);
+assert.equal(gameTest.drop(),null,'Auch nach dem Einsammeln erscheint kein zweites Ei im Run');
+
+gameTest.startRun('regular');
+gameTest.setFlight(1000,900);
+gameTest.updateRanchClock(900);
+gameTest.updateEggFind(0);
+assert.ok(gameTest.drop());
+gameTest.positionEgg(-40,80);
+gameTest.updateEggFind(0);
+gameTest.updateEggFind(0);
+assert.equal(gameTest.drop(),null,'Auch ein verpasstes Ei bleibt der einzige Fundversuch im Run');
+assert.equal(R.load(localStorage).data.eggs.length,2);
+assert.ok(R.isReady({...found,flight:R.flightGoal,points:R.pointGoal}));
+assert.ok(!R.isReady({...found,flight:R.flightGoal,points:R.pointGoal-1}));
+assert.ok(!R.isReady({...found,flight:R.flightGoal-1,points:R.pointGoal}));
+
+gameTest.startRun('regular');
+const beforeFlight=R.load(localStorage).data.active;
+gameTest.update(.25);
+assert.equal(gameTest.enterPrecision(),true);
+gameTest.update(.25);
+gameTest.setState('paused');
+gameTest.update(60);
+events.pagehide();
+assert.equal(R.load(localStorage).data.active,beforeFlight+.5,'Haupt- und Präzisionsflug zählen, Pause zählt nicht');
+
+gameTest.startRun('debug');
+gameTest.setFlight(1000,900);
+gameTest.updateRanchClock(1500);
+gameTest.updateEggFind(0);
+assert.equal(gameTest.drop(),null);
+gameTest.startRun('regular');
+gameTest.setImmortal(true);
+gameTest.setFlight(1000,900);
+gameTest.updateRanchClock(1500);
+gameTest.updateEggFind(0);
+assert.equal(gameTest.drop(),null);
+
+gameTest.startRun('regular');
+gameTest.setScore(R.pointGoal);
+gameTest.updateRanchClock(3);
+const sameTime=R.load(localStorage).data;
+events.pagehide();events.pagehide();
+const ready=R.load(localStorage).data;
+assert.equal(ready.active,sameTime.active+3,'Seitenwechsel speichert genau einmal');
+assert.ok(R.isReady(ready.eggs[0]));
+assert.ok(R.isReady(ready.eggs[1]));
+assert.equal(ready.foals.length,1,'Erfüllte Ziele lösen kein automatisches Schlüpfen aus');
+gameTest.goToStartMenu();
+open();
+assert.match(markup,/Schlupfbereit · 0 \/ 3 Klicks/);
+let strokes=[];
+const trace={...paint({}),fillRect(x,y,w,h){if(this.fillStyle==='#49344f'||this.fillStyle==='#fff1b4')strokes.push([x,y,w,h])}};
+yard.draw(trace,ready,0,false,0);
+const crackFrame=strokes;
+strokes=[];
+yard.draw(trace,ready,1,false,0);
+assert.ok(strokes.length>0);
+assert.notDeepEqual(strokes,crackFrame,'Wiederkehrende Riss-Effektphasen ändern das Pixelbild');
+clickActor(found.id);
+assert.equal(R.load(localStorage).data.eggs[1].clicks,1);
+events.keydown({code:'Escape'});
+open();
+controls.get('ranch-egg-'+found.id).click();
+assert.match(markup,/Schlupfbereit · 2 \/ 3 Klicks/);
+clickActor(found.id);
+assert.equal(actor(found.id).hatched,true);
+assert.match(markup,/ist geschlüpft/);
+const savedFoal=R.load(localStorage).data.foals.find(item=>item.id===found.id);
+assert.equal(savedFoal.variantId,found.variantId);
+assert.equal(savedFoal.tier,found.tier);
+assert.ok(!R.load(localStorage).data.eggs.some(item=>item.id===found.id));
+
+for(const version of [1,2]){
+ const legacy={version,format:'pfert-ranch',active:150,cheese:2,wine:4,mastered:['market','market'],
+  mission:{route:'vineyard',packed:true},eggs:[{id:9,tier:'pleb',palette:2,pattern:3,hatchAt:360}],
+  foals:[{id:8,tier:'otto',hatchedAt:120}],care:{8:{xp:10,career:'vault'}}};
+ const migrationMap=new Map([[R.key,JSON.stringify(legacy)]]);
+ const storage={getItem:key=>migrationMap.get(key),setItem:(key,value)=>migrationMap.set(key,value)};
+ const result=R.load(storage);
+ assert.equal(result.data.eggs[0].flight,90);
+ assert.equal(result.data.eggs[0].points,0);
+ assert.equal(result.data.eggs[0].variantId,11);
+ assert.equal(result.data.care[8].career,'vault');
+ assert.equal(result.data.missionFame,10);
+ assert.equal(result.data.wine,4);
+ assert.equal(result.data.cheese,3);
+ assert.ok(R.save(storage,result.data));
+ assert.equal(R.load(storage).data.cheese,3,'Proviant wird nur einmal erstattet');
+}
 
 const herd={...save,foals:Array.from({length:128},(_,i)=>({...foal,id:i+1})),eggs:[]};
 const herdActors=yard.draw(paint({}),herd,0,true).actors;
 assert.equal(herdActors.length,128);
 assert.equal(new Set(herdActors.map(({x,y})=>x+':'+y)).size,128);
-console.log('Pferderanch: Bestand, Hofanimation, Wetter, Tierauswahl und Ausfahrt geprüft.');
+console.log('Pferderanch: Eierfund, Persistenz, alte Spielstände, Brutbalken, Riss-Effekt, Schlupf und Bedienung geprüft.');

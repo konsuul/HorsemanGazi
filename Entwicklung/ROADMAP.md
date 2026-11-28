@@ -26,7 +26,7 @@ Jeder Punkt hat eine feste ID direkt über seinem Eintrag. IDs beim Ergänzen, V
 
 ### Stage 2 · Pferteranch
 
-Stage 1 bleibt als manueller Pfert-Run spielbar. Stage 2 baut darauf auf: **Eier finden → Pfohlen aufziehen → Anatolien-Missionen → Berufe meistern → Fame sammeln**. Die folgende Reihenfolge ist verbindlich für die Umsetzung. Zahlen außerhalb der Brutzeiten sind Startwerte für Spieltests.
+Stage 1 bleibt als manueller Pfert-Run spielbar. Stage 2 baut darauf auf: **Eier finden → ausbrüten → Pfohlen aufziehen → Berufe meistern → Fame sammeln**. Die folgende Reihenfolge ist verbindlich für die Umsetzung.
 
 ##### 2.1.1
 
@@ -35,17 +35,16 @@ Stage 1 bleibt als manueller Pfert-Run spielbar. Stage 2 baut darauf auf: **Eier
 
 ##### 2.2.2
 
-- [ ] **Brut und Varianten im laufenden Spiel.** Aktive Brutzeit und Varianten liegen im Ranch-Speicher. Die bestehende Suite prüft die Brut über mehrere Runs und die Darstellung der Eier und Pfohlen nicht direkt.
+- [ ] **Eierfund, Brut und Schlupf abnehmen.** Seit 1.1.25 erscheint pro regulärem Run höchstens ein zufälliges Ei ab 15 Minuten aktiver Flugzeit. Ab Fund zählen je Ei 20 Minuten Flugzeit und 5.000.000 Punkte. Zwei Balken zeigen den Fortschritt. Ein animierter Riss zeigt Schlupfbereitschaft an. Der dritte Klick lässt das Pfohlen schlüpfen. `node tests/test-ranch-yard.cjs` prüft Fund, Speicherung über mehrere Runs, Migration, Balken, Risseffekt und Schlupf. Pipeline und visuelle Abnahme stehen aus.
 
 ##### 2.3.1
 
-- [ ] **Ausgesandtes Pfert prüfen.** Der Missionscode speichert Pfert als ID 0 und vergibt beim Abholen Vorräte ohne Pfohlen-EP. Für die Abfolge Aussenden, Neuladen und Abholen fehlt eine direkte vorhandene Prüfung.
-- [ ] **Expeditionen direkt am Pfohlen starten.** In der Tieransicht ein Ziel wählen, Reisezeit und erwartete Beute sehen und den Auftrag starten. Den Status und die Rückkehr am Hof ablesen und die Beute dort abholen. Die vorhandenen Anatolien-Ausfahrten dienen als Grundlage.
+- [ ] **Expeditionen direkt am Pfohlen starten.** In der Tieransicht ein Ziel wählen, Reisezeit und erwartete Beute sehen und den Auftrag starten. Den Status und die Rückkehr am Hof ablesen und die Beute dort abholen. Die bisherigen Ausfahrten zu Weinberg und Dorfmarkt wurden in 1.1.25 entfernt.
 - [ ] **Pfohlen als Kampfunterstützung anheuern.** Am Hof ein verfügbares Pfohlen für den nächsten Abenteuerlauf auswählen. Rolle, Einsatzdauer, Auswirkungen auf die Balance und Überschneidung mit laufenden Expeditionen festlegen. Die Unterstützung im Flug sichtbar machen und ihre Wirkung im normalen Abenteuer prüfen.
 
 ##### 2.4.1
 
-- [ ] **Berufe praktisch prüfen.** Training, Berufswahl und Skillränge haben Regeln im aktuellen Ranch-Code. Eine direkte vorhandene Prüfung des Zusammenspiels fehlt.
+- [ ] **Berufe praktisch prüfen.** Training, Berufswahl und Skillränge haben Regeln im aktuellen Ranch-Code. Eine Quelle für neue Wein- und Käsevorräte festlegen. Training mit gespeicherten Vorräten ist lokal getestet, die Abnahme des Zusammenspiels steht aus.
 
 #### 2.5
 
@@ -53,7 +52,7 @@ Stage 1 bleibt als manueller Pfert-Run spielbar. Stage 2 baut darauf auf: **Eier
 
 ##### 2.6.1
 
-- [ ] **Zusammenspiel und Ranch-Balance prüfen.** Regulären Lauf ab Minute 30, Drop-Verteilung, aktive Brut über mehrere Runs, beide Missionswege, Berufswahl und den Weg zur Fame-Schwelle prüfen. Der Fortschritt soll ohne seltenes Pflichtei funktionieren und Handflüge sollen fordernd bleiben. Der Code enthält Startdrop, Drop-Grenze, aktive Brut und Gutschriften. Eine vorhandene Prüfung für den gesamten Fortschrittsweg und die Balance fehlt.
+- [ ] **Zusammenspiel und Ranch-Balance prüfen.** Sichtbarkeit und Erreichbarkeit des Funds ab Minute 15 sowie die erforderliche Zahl typischer Runs für 5.000.000 Brutpunkte prüfen. Der Fortschritt soll ohne seltenes Pflichtei funktionieren. Anschließend Berufswahl und den Weg zur Fame-Schwelle prüfen.
 
 ## Vorschläge vom Dot
 
@@ -65,10 +64,9 @@ Stage 1 bleibt als manueller Pfert-Run spielbar. Stage 2 baut darauf auf: **Eier
 
 ### Stage 2 · Systementwürfe zur Pferteranch
 
-- **Missionen:** Als erste Ziele einen Weinberg (Wein) und einen Dorfmarkt (Käse) nutzen. Zum Start eine Ausfahrt pro Ranch. Pfert und Pfohlen können ausgesandt werden. Ausgesandte Pfohlen können währenddessen nicht trainieren. Handspiel bietet Kontrolle und einen Leistungsbonus; Aussenden liefert verlässliche Grundbeute.
 - **Level und Skills:** Stufen 1–10, steigender EP-Bedarf und ein Skillpunkt pro Stufe; Berufswahl ab Stufe 3. Käse bezahlt Training und gibt EP, Wein schaltet ausgewählte Skillränge frei. Seltenheit gibt Startneigungen, sperrt Berufe aber nicht.
 - **Berufe:** Voltigierhengst erleichtert Ausweichen und schnelle Ausfahrten; Bauarbeiterhengst erhöht Tragkraft und öffnet Hindernis-Abkürzungen; Bauerhengst verbessert verlässliche Käse-Ausbeute; Currywurststandhengst macht Vorräte zu Proviant für die nächste Ausfahrt. Je ein Einstiegsskill und ein späterer Spezialeffekt.
-- **Fame:** Aktuelle Werte: +3 pro geschlüpftem Pfohlen, +24 je Pfohlen beim Berufsmeilenstein und +10 pro erstmals im Handflug gemeistertem Missionsziel. Keine Gutschrift für wiederholte gleiche Meilensteine. Stage-3-Schwelle als Testwert: 100 Fame, drei ausgebildete Pfohlen, mindestens zwei Berufe. Fortschritt zeigen, Stage 3 selbst geheim lassen.
+- **Fame:** +3 pro geschlüpftem Pfohlen und +24 je Pfohlen beim Berufsmeilenstein. Bereits gespeicherte Ausfahrt-Erfolge bleiben erhalten. Stage-3-Schwelle als Testwert: 100 Fame, drei ausgebildete Pfohlen, mindestens zwei Berufe. Fortschritt zeigen, Stage 3 selbst geheim lassen.
 
 ### P1 · Schwierigkeit und Lesbarkeit
 

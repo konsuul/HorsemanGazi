@@ -697,4 +697,12 @@ button:focus-visible { outline: 2px solid #abf4f3; outline-offset: 3px; }
 .ranch-roster { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; }
 .ranch-roster small { display: block; color: #e0c6c1; }
 .ranch-roster button[aria-pressed="true"] { background: #caddac; border-color: #edebbe; box-shadow: 3px 3px #59756a; }
+.ranch-egg-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ranch-egg-list li { padding: .65em; border: 1px solid #756484; background: #31364b; }
+.ranch-brutfortschritt { display: grid; gap: .4em; margin: .35em 0; font: 700 clamp(10px, 1vw, 13px) monospace; }
+.ranch-brutfortschritt label { display: grid; gap: .15em; min-width: 0; }
+.ranch-brutfortschritt progress { width: 100%; height: 8px; accent-color: #bad6ad; }
+.ranch-brutfortschritt label + label progress { accent-color: #efc491; }
+.ranch-hatch-status { margin-top: .5em; }
+@media (max-width: 440px) { .ranch-egg-list { grid-template-columns: minmax(0, 1fr); } }
 #ranch-close { margin-top: 12px; }

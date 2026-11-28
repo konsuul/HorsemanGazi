@@ -175,7 +175,7 @@ const PfertRanchYard=(()=>{
  const slots=Array.from({length:7},(_,row)=>Array.from({length:23},(_,col)=>[37+col*14,7,108+row*12]))
   .flat().filter(([x,,y])=>((x-centerX)/163)**2+((y-130)/65)**2<.95);
  function actorsAt(data,time,still){
-  const foals=data.foals.filter(item=>item.id!==data.mission?.foal||data.mission.mode!=='sent');
+  const foals=data.foals;
   const actors=foals.map((item,i)=>{
    const [home,spread,y]=foals.length<=lanes.length?lanes[i]:slots[(i*47)%slots.length];
    const phase=item.id%31*.47+(still?0:time*Math.PI*2/(5+i%6)),move=still?0:Math.sin(phase);
@@ -185,11 +185,32 @@ const PfertRanchYard=(()=>{
     pose:lift?1+Number(stride>2):0,facing:Math.cos(phase)<0?-1:1};
   });
   data.eggs.forEach((item,i)=>{
-   const tick=still?0:Math.floor((time+(item.id%8)*.65)*8)%48;
+   const tick=still||PfertRanch.isReady(item)?0:Math.floor((time+(item.id%8)*.65)*8)%48;
    actors.push({item,hatched:false,x:77+i%3*26+(tick===1?1:tick===3?-1:0),
     y:86+Math.floor(i/3)*17,lift:tick===2?2:0,pose:0,facing:-1});
   });
   return actors.sort((a,b)=>a.y-b.y);
+ }
+ function crack(ctx,actor,time,still){
+  const {item,x,y}=actor,phase=still?0:(time+item.id*.17)%1.6;
+  const long=still||phase<.7||item.clicks>0;
+  const top=y-15;
+  steps(ctx,'#49344f',x+1,top,x-1,top+5);
+  steps(ctx,'#fff2cb',x+2,top,x,top+5);
+  if(long){
+   steps(ctx,'#49344f',x-1,top+5,x+2,top+7);
+   steps(ctx,'#49344f',x+2,top+7,x,top+11);
+   steps(ctx,'#fff2cb',x+3,top+7,x+1,top+11);
+  }
+  if(item.clicks>1)steps(ctx,'#49344f',x-1,top+5,x-6,top+8);
+  if(still||phase<.56){
+   const drift=still?0:Math.floor(phase*8);
+   for(const [dx,dy] of [[-10,-12],[10,-14],[8,-5]]){
+    const side=dx<0?-1:1;
+    block(ctx,'#a77a79',x+dx+side*drift,y+dy-drift,2,2);
+    block(ctx,'#fff1b4',x+dx+side*drift,y+dy-drift,2,1);
+   }
+  }
  }
  function draw(ctx,data,time,still,selected){
   const rain=isRain(time),index=Number(rain);
@@ -217,6 +238,7 @@ const PfertRanchYard=(()=>{
    ctx.drawImage(sprite(actor),x-16,y-(hatched?8:9)-12-lift);
   }
   ctx.drawImage(foreground,0,0);
+  for(const actor of actors)if(!actor.hatched&&PfertRanch.isReady(actor.item))crack(ctx,actor,time,still);
   if(rain){
    const tick=still?0:Math.floor(time*24);
    block(ctx,'#555b8b1a',0,0,width,height);

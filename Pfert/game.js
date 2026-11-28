@@ -106,7 +106,7 @@ function projectileInCaveRock(x,y){
  return !!edge&&(y<edge.top||y>edge.bottom||y>edge.dividerTop&&y<edge.dividerBottom);
 }
 function arenaFlight(){
- return !!(boss||arcadeFire||formation||starCave||starRoute?.fork||!secret&&!ranchMission&&t<introDuration);
+ return !!(boss||arcadeFire||formation||starCave||starRoute?.fork||!secret&&t<introDuration);
 }
 function terrainProfile(){
  return terrainProfiles[secret?4+secretType:levelIndex]||terrainProfiles[0];
@@ -939,52 +939,61 @@ function reset(skill=baseSkills[0]){startRun('regular',skill)}
 let starRoute=null,nextStarRoute=100,starRouteIndex=0;
 let formation=null, arcadeFire=null;
 let flightStats;
-let ranchData=null,ranchStorage=null,ranchWritable=false,ranchAttemptAt=0,ranchDirty=false,ranchSaveFailed=false,ranchDrops=[];
-let ranchActions=[],ranchSelection=0,ranchFoal=0,ranchMission=null,homeSelection=0;
+let ranchData=null,ranchStorage=null,ranchWritable=false,ranchSaveFailed=false,ranchDrop=null;
+let ranchRunTime=0,ranchSavedTime=0,ranchSavedScore=0,ranchCheckpointAt=0,ranchFindAt=Infinity;
+let ranchActions=[],ranchSelection=0,ranchFoal=0,homeSelection=0;
 let ranchEgg=0,ranchYardTime=0,ranchYardFrame=-1,ranchYardActors=[];
 function loadRanch(){
  if(typeof PfertRanch==='undefined')return;
  try{ranchStorage=window.localStorage}catch{}
  const result=PfertRanch.load(ranchStorage);
- ranchData=result.data;ranchWritable=result.writable;ranchAttemptAt=ranchData.active;ranchDirty=false;
- if(PfertRanch.advance(ranchData,0))saveRanch(true);
+ ranchData=result.data;ranchWritable=result.writable;
 }
-function saveRanch(force=false){
+function saveRanch(){
  if(!ranchWritable||!ranchData)return false;
- if(!force&&!ranchDirty)return true;
- ranchAttemptAt=ranchData.active;
  ranchSaveFailed=!PfertRanch.save(ranchStorage,ranchData);
- if(ranchSaveFailed){
-  const latest=PfertRanch.load(ranchStorage);
-  ranchData=latest.data;ranchWritable=latest.writable;ranchAttemptAt=ranchData.active;
- }
- ranchDirty=false;
+ if(ranchSaveFailed)loadRanch();
  return !ranchSaveFailed;
 }
-function updateRanchClock(dt){
- if(runMode!=='regular'||player.immortal||!ranchData||!ranchWritable||dt<=0)return;
- ranchDirty=true;
- const hatched=PfertRanch.advance(ranchData,dt);
- if(hatched||ranchData.active-ranchAttemptAt>=5)saveRanch();
-}
-function maybeDropEgg(e){
- if(!ranchWritable||runMode!=='regular'||player.immortal||secret||!e.regularSpawn||!onPlayfield(e)||t<(player.nextEggDrop||0))return;
- const misses=ranchData.eggMisses;
- const egg=PfertRanch.rollDrop(ranchData,t,ranchDrops.length);
- if(ranchData.eggMisses!==misses)ranchDirty=true;
- if(!egg)return;
- player.nextEggDrop=t+45;
- ranchDrops.push({...egg,x:clamp(e.x,22,W-22),y:flyY(e.x,e.y,22),w:36,h:36});
-}
-function moveEggDrops(dt){
- for(const egg of ranchDrops){
-  egg.x-=45*dt;
-  if(ranchWritable&&hit(player,egg)&&PfertRanch.collect(ranchData,egg)){
-   egg.collected=saveRanch(true);
-   if(egg.collected){sound('pickup');ring(egg.x,egg.y,'#f9dfac',42)}
-  }
+function checkpointRanch(egg=null){
+ if(runMode!=='regular'||!player||player.immortal||!ranchWritable)return false;
+ const dt=ranchRunTime-ranchSavedTime,points=Math.max(0,score-ranchSavedScore);
+ if(!egg&&!dt&&!points)return true;
+ ranchCheckpointAt=ranchRunTime;
+ const R=PfertRanch;
+ for(let attempt=0;attempt<3;attempt++){
+  const latest=R.load(ranchStorage);
+  if(!latest.writable)break;
+  R.advance(latest.data,dt,points);
+  if(egg&&!R.collect(latest.data,egg))return false;
+  if(!R.save(ranchStorage,latest.data))continue;
+  ranchData=latest.data;ranchSavedTime=ranchRunTime;ranchSavedScore=score;ranchSaveFailed=false;
+  return true;
  }
- ranchDrops=ranchDrops.filter(egg=>!egg.collected&&egg.x+egg.w/2>=0);
+ ranchSaveFailed=true;
+ return false;
+}
+function updateRanchClock(dt){
+ if(runMode!=='regular'||player.immortal||!ranchWritable||dt<=0)return;
+ ranchRunTime+=dt;
+ if(ranchRunTime-ranchCheckpointAt>=5)checkpointRanch();
+}
+function updateEggFind(dt){
+ if(secret||!ranchWritable||runMode!=='regular'||player.immortal)return;
+ if(ranchRunTime>=ranchFindAt&&!arenaFlight()&&PfertRanch.canStore(ranchData)){
+  ranchFindAt=Infinity;
+  ranchDrop={...PfertRanch.rollEgg(),x:W+20,y:flyY(W,player.y,24),w:36,h:36};
+ }
+ const egg=ranchDrop;
+ if(!egg)return;
+ egg.x-=110*dt;
+ egg.y=flyY(egg.x,egg.y,24);
+ if(hit(player,egg)&&checkpointRanch(egg)){
+  ranchDrop=null;
+  sound('pickup');ring(egg.x,egg.y,'#f9dfac',42);
+  notice=3;noticeText='EI GEFUNDEN · IN DER PFERDERANCH';
+ }
+ if(egg.x+egg.w/2<0)ranchDrop=null;
 }
 function selectRanchAction(i,focus=true){
  ranchSelection=(i+ranchActions.length)%ranchActions.length;
@@ -1040,14 +1049,31 @@ function drawRanchYard(dt,force=false){
  if(weather.textContent!==label)weather.textContent=label;
 }
 function selectRanchAnimal(item,hatched){
+ const R=PfertRanch,cracking=!hatched&&R.isReady(item);
+ let message='';
+ if(cracking&&ranchWritable&&R.crackEgg(ranchData,item.id)){
+  if(saveRanch()){
+   hatched=!ranchData.eggs.some(egg=>egg.id===item.id);
+   if(hatched){message='Pfohlen '+item.id+' ist geschlüpft.';sound('pickup')}
+  }else message='Der aktuelle Speicherstand wurde neu geladen.';
+ }
  ranchFoal=hatched?item.id:0;
  ranchEgg=hatched?0:item.id;
- renderRanch('',false);
+ renderRanch(message,false);
+ const id='ranch-'+(hatched?'foal':'egg')+'-'+item.id;
+ const rosterIndex=ranchActions.findIndex(action=>action.id===id);
+ if(cracking){
+  if(rosterIndex!==-1){
+   selectRanchAction(rosterIndex,false);
+   document.getElementById(id).focus({preventScroll:true});
+  }
+  return;
+ }
  const detail=document.getElementById('ranch-animal-detail');
  // Match controller direction order to the details currently shown.
  const first=detail.querySelector('button:not([disabled])');
  ranchSelection=first?ranchActions.findIndex(action=>action.id===first.id):
-  ranchActions.findIndex(action=>action.id==='ranch-'+(hatched?'foal':'egg')+'-'+item.id);
+  rosterIndex;
  (first||detail).focus();
 }
 function renderRanch(message='',focus=true){
@@ -1060,18 +1086,26 @@ function renderRanch(message='',focus=true){
  };
  const change=callback=>{
   if(!callback(ranchData))return;
-  const saved=saveRanch(true);
+  const saved=saveRanch();
   renderRanch(saved?'':'Der aktuelle Speicherstand wurde neu geladen.');
  };
- const remaining=item=>clock(Math.max(0,Math.ceil(item.hatchAt-data.active)));
- const animals=(items,hatched)=>items.length?'<ul class="ranch-roster">'+items.map(item=>{
+ const eggProgress=item=>{
+  const missingTime=Math.ceil(R.flightGoal-item.flight),missingPoints=R.pointGoal-item.points;
+  return '<div class="ranch-brutfortschritt">'+
+   '<label><span>Flugzeit · '+(missingTime?'noch '+clock(missingTime):'erreicht')+'</span><progress max="'+R.flightGoal+
+   '" value="'+item.flight+'"></progress></label>'+
+   '<label><span>Punkte · '+(missingPoints?'noch '+numberLabel.format(missingPoints):'erreicht')+'</span><progress max="'+R.pointGoal+
+   '" value="'+item.points+'"></progress></label></div>';
+ };
+ const animals=(items,hatched)=>items.length?'<ul class="ranch-roster'+(hatched?'':' ranch-egg-list')+'">'+items.map(item=>{
   const tier=R.tierOf(item.tier),kind=hatched?'foal':'egg';
   const selected=(hatched?ranchFoal:ranchEgg)===item.id;
+  const ready=!hatched&&R.isReady(item);
   return '<li>'+button('ranch-'+kind+'-'+item.id,(hatched?'Pfohlen ':'Ei ')+item.id+' · '+tier.name,
    ()=>selectRanchAnimal(item,hatched),true,selected)+
-   (!hatched?'<small>'+remaining(item)+' Brutzeit</small>':job?.mode==='sent'&&job.foal===item.id?'<small>Auf Ausfahrt</small>':'')+'</li>';
+   (hatched?'':eggProgress(item)+'<small class="ranch-hatch-status">'+(ready?'Schlupfbereit · '+item.clicks+' / '+R.hatchClicks+' Klicks':'In Brut')+'</small>')+'</li>';
  }).join('')+'</ul>':'<p>'+(hatched?'Noch keine Pfohlen.':'Noch keine Eier in Brut.')+'</p>';
- const standing=R.standing(data),job=data.mission;
+ const standing=R.standing(data);
  const foal=data.foals.find(item=>item.id===ranchFoal),egg=data.eggs.find(item=>item.id===ranchEgg);
  if(!foal)ranchFoal=0;
  if(!egg)ranchEgg=0;
@@ -1081,9 +1115,10 @@ function renderRanch(message='',focus=true){
  let detail='';
  const animal=foal||egg;
  const traits=animal?R.tierOf(animal.tier).name+' · '+R.palettes[animal.palette].name+' · '+R.patterns[animal.pattern]:'';
- if(egg)detail='<h3>Ei '+egg.id+'</h3><p>'+traits+' · Schlüpft in '+remaining(egg)+' aktiver Spielzeit</p>';
+ if(egg)detail='<h3>Ei '+egg.id+'</h3><p>'+traits+'</p>'+
+  (R.isReady(egg)?'<p>Noch '+(R.hatchClicks-egg.clicks)+' '+(egg.clicks===R.hatchClicks-1?'Klick':'Klicks')+' bis zum Schlupf.</p>':'');
  if(foal){
-  const available=ranchWritable&&job?.foal!==ranchFoal;
+  const available=ranchWritable;
   const career=R.careers[care.career];
   detail+='<h3>Pfohlen '+ranchFoal+' · Stufe '+rank+' / 10</h3><p>'+traits+' · '+care.xp+' EP · '+(rank-1-care.first-care.later)+' freie Skillpunkte</p>'+
    button('ranch-train','Trainieren · 2 Käse',()=>change(d=>R.train(d,ranchFoal)),available&&rank<10&&data.cheese>=2);
@@ -1098,27 +1133,8 @@ function renderRanch(message='',focus=true){
     ()=>change(d=>R.chooseCareer(d,ranchFoal,id)),available)).join('');
   }
  }
- let body='<h3>Brut · '+data.eggs.length+' / 6</h3>'+animals(data.eggs,false)+
-  '<h3>Pfohlen · '+data.foals.length+'</h3>'+animals(data.foals,true)+'<h3>Anatolien</h3>';
- if(job){
-  body+='<p>'+R.routes[job.route].name+(job.foal?' · Pfohlen '+job.foal:' · Pfert')+'</p>';
-  if(job.mode==='sent'){
-   body+='<p>Grundbeute · verbleibend '+clock(Math.max(0,Math.ceil((job.readyAt-Date.now())/1000)))+'</p>'+button('ranch-claim','Beute abholen',()=>{
-    const reward=R.finishMission(ranchData,job.id,true);
-    if(!reward){renderRanch('Die Ausfahrt läuft noch.');return}
-    renderRanch(saveRanch(true)?ranchReward(reward):'Der aktuelle Speicherstand wurde neu geladen.');
-   },ranchWritable);
-  }else body+=button('ranch-resume','Ausfahrt spielen',()=>startRanchFlight(job),ranchWritable)+
-   button('ranch-cancel','Ausfahrt abbrechen',()=>change(d=>R.finishMission(d,job.id,false)),ranchWritable);
- }else{
-  body+='<p>Halte bis zum Ende durch und besiege mindestens sechs Gegner. Pfert und Pfohlen bringen beim Aussenden Grundbeute. Handflüge bringen einen Leistungsbonus.</p>'+
-   button('ranch-pfert','Pfert auswählen',()=>{ranchFoal=0;ranchEgg=0;renderRanch()},ranchFoal>0)+
-   '<p>Ausgewählt · '+(ranchFoal?'Pfohlen '+ranchFoal:'Pfert')+
-   (R.perks(data,ranchFoal).provisions&&data.cheese>0?' · Proviant kostet 1 Käse':'')+'</p>'+
-   Object.entries(R.routes).map(([id,route])=>'<h4>'+route.name+'</h4>'+
-    button('ranch-play-'+id,'Selbst fliegen',()=>beginRanchMission(id,'manual'),ranchWritable)+
-    button('ranch-send-'+id,ranchFoal?'Pfohlen aussenden':'Pfert aussenden',()=>beginRanchMission(id,'sent'),ranchWritable)).join('');
- }
+ const eggs='<h3>Brut · '+data.eggs.length+' / '+R.maxEggs+'</h3>'+animals(data.eggs,false);
+ const foals='<h3>Pfohlen · '+data.foals.length+'</h3>'+animals(data.foals,true);
  overlay.classList.add('ranch-overlay');
  overlay.innerHTML='<section class="ranch-panel ranch-home" aria-labelledby="ranch-title">'+
   '<header class="ranch-header"><h2 id="ranch-title">Pferteranch</h2>'+back+'</header>'+
@@ -1126,6 +1142,7 @@ function renderRanch(message='',focus=true){
   '" role="img" aria-label="Pixelhof mit Weide, Brutkoppel und Regenunterstand"></canvas>'+
   '<figcaption><span id="ranch-weather"></span><span>'+data.foals.length+' Pfohlen · '+data.eggs.length+
   (data.eggs.length===1?' Ei':' Eier')+'</span></figcaption></figure>'+
+  eggs+
   (animal?'<section id="ranch-animal-detail" tabindex="-1" aria-label="Ausgewähltes Tier">'+detail+'</section>':'')+
   (message?'<p role="status">'+message+'</p>':'')+(!ranchWritable||ranchSaveFailed?'<p>Speichern gerade nicht verfügbar.</p>':'')+
   '<div class="ranch-ledger">'+
@@ -1133,7 +1150,7 @@ function renderRanch(message='',focus=true){
   '<div><dt>Aktive Brutzeit</dt><dd>'+clock(data.active)+'</dd></div><div><dt>Fame</dt><dd>'+standing.fame+' / 100</dd></div>'+
   '<div><dt>Berufe</dt><dd>'+standing.jobs+' / 2</dd></div><div><dt>Ausgebildet</dt><dd>'+standing.trained+' / 3</dd></div></dl>'+
   (standing.unlocked?'<p>Stage 3 freigeschaltet</p>':'<p>Stage 3 gesperrt</p>')+
-  stageThree+'</div>'+body+'</section>';
+  stageThree+'</div>'+foals+'</section>';
  const yard=document.getElementById('ranch-yard');
  yard.addEventListener('click',event=>{
   const rect=yard.getBoundingClientRect();
@@ -1144,65 +1161,11 @@ function renderRanch(message='',focus=true){
  drawRanchYard(0,true);
  bindRanchActions(previousId,focus);
 }
-function ranchReward(reward){
- return '+'+reward.amount+(reward.resource==='wine'?' Wein':' Käse');
-}
-function beginRanchMission(route,mode){
- const job=PfertRanch.startMission(ranchData,route,ranchFoal,mode);
- if(!job)return;
- if(!saveRanch(true)){renderRanch('Der aktuelle Speicherstand wurde neu geladen.');return}
- if(mode==='manual')startRanchFlight(job);
- else renderRanch();
-}
-function startRanchFlight(job){
- const route=PfertRanch.routes[job.route],perks=PfertRanch.perks(ranchData,job.foal);
- startRun('ranch',baseSkills[lastChosenSkill]);
- ranchMission={...job,...perks,route,elapsed:0,nextEnemy:1,enemyIndex:0,
-  until:route.duration-(perks.shortcut?0:perks.shorter)};
- if(perks.shortcut)ranchMission.gate={x:W+620,y:405,w:54,h:74};
- levelIndex=route.theme;
- player.immortal=false;nextBoss=Infinity;
- if(job.packed){
-  player.weapon=1;player.effectMax=player.effects[1]=8+4*perks.provisions;
-  if(perks.feast)player.rage=15*perks.feast;
- }
-}
-function updateRanchFlight(dt){
- const mission=ranchMission;
- mission.elapsed+=dt;
- if(mission.gate){
-  const gate=mission.gate;
-  gate.x-=110*dt;
-  if(hit(player,gate)){
-   mission.until=Math.max(mission.elapsed+12,mission.until-3*mission.shortcut);
-   ring(gate.x,gate.y,'#b9ebff',45);sound('pickup');
-   mission.gate=null;
-  }else if(gate.x<-40)mission.gate=null;
- }
- if(mission.elapsed>=mission.until){
-  finishRanchFlight(flightStats.enemies>=6);return;
- }
- if(mission.elapsed>=mission.nextEnemy){
-  const i=mission.enemyIndex++;
-  const unit=enemy(mission.route.enemies[i%mission.route.enemies.length],[270,165,375,215,425][i%5]);
-  unit.fire=1.3;
-  if(i%5===4)enemy(4,325).fire=1.6;
-  if(i===4||i===10)spawnPickup(i===4?1:5,270);
-  mission.nextEnemy+=Math.max(1.25,2.75-mission.elapsed*.035);
- }
-}
-function finishRanchFlight(won){
- const mission=ranchMission;
- const reward=PfertRanch.finishMission(ranchData,mission.id,won,Math.floor((flightStats.enemies-6)/3)+Number(hearts>=4));
- const saved=reward&&saveRanch(true);
- ranchMission=null;
- goToStartMenu();
- showRanch();
- renderRanch(saved?(won?'Ausfahrt gelungen · '+ranchReward(reward):'Ausfahrt beendet.'): 'Der aktuelle Speicherstand wurde neu geladen.');
-}
 function startRun(mode,skill=baseSkills[0]){
  if(mode==='regular')loadRanch();
- ranchMission=null;ranchDrops=[];cameraY=0;
+ ranchDrop=null;ranchRunTime=0;ranchSavedTime=0;ranchSavedScore=0;ranchCheckpointAt=0;
+ ranchFindAt=mode==='regular'&&ranchWritable?PfertRanch.findTime():Infinity;
+ cameraY=0;
  precisionFlight=null;nextPrecisionAt=precisionStart;precisionQueued=false;precisionRouteIndex=0;
  starRoute=null;starCave=null;nextStarRoute=100;starRouteIndex=0;formation=null;arcadeFire=null;
  flightStats={enemies:0,bosses:0,bestCombo:0,slipstreams:0,deliveries:0};
@@ -1228,7 +1191,7 @@ function startRun(mode,skill=baseSkills[0]){
 function cancelCharge(){keys.clear();if(player){player.charging=false;player.charge=0}}
 function pauseGame(){
  if(state!=='playing'&&state!=='transition')return;
- saveRanch();
+ checkpointRanch();
  pausedFrom=state;
  state='paused';
  cancelCharge();
@@ -1616,7 +1579,7 @@ window.addEventListener('keyup',e=>{
  keys.delete(e.code);
 });
 function checkpointRunTalents(){
- saveRanch();
+ checkpointRanch();
  if(player&&runTime>metaSavedAt)bankRunTalents(0,true);
 }
 window.addEventListener('pagehide',checkpointRunTalents);
@@ -1835,7 +1798,6 @@ function enemySpeed(e,dt=0){
  return ((paused?0:e.speed)+charge)*(1-(e.slow||0));
 }
 function death(e){
- maybeDropEgg(e);
  flightStats.enemies++;
  if(e.chain){
   if(!e.leader){
@@ -2638,7 +2600,7 @@ function spawnRegularEnemy(){
   unit.fire=1.75;
  }else{
   const unit=enemy(type,y);
-  if(!secret){unit.regularSpawn=true;assignEnemyFlight(unit)}
+ if(!secret)assignEnemyFlight(unit);
  }
  spawnIndex++;
  spawn+=1;
@@ -3048,8 +3010,7 @@ function closeHitFrame(){
 }
 function end(died=true,victory=false){
  if(victory?state!=='encore':died?state!=='playing':state!=='paused'||pauseView!=='confirmEnd')return;
- saveRanch();
- if(runMode==='ranch'){finishRanchFlight(false);return}
+ checkpointRanch();
  pausedFrom=null;
  clearRunGear();
  if(typeof PfertSound!=='undefined')PfertSound.stopMusic();
@@ -3565,7 +3526,7 @@ function movePilot(dt){
  const len=Math.max(1,Math.hypot(dx,dy)),speed=(activeWeapon()===4?300:220)*1.15*1.05*1.15*(1+cardValues.agility(upgrades.agility))*(owns('S2')?1.06:1)*(owns('B2-23')?.9:1)*(owns('V2-23')?.88:1)*(player.metaBossSpeed>0?1.30:1)*(1+v1+(owns('Q1')?.09:0)+(player.metaQ10Speed>0&&owns('Q10')?.24:0))*(player.metaBottleSpeed>0?1.30:1);
  player.bank=(player.bank||0)+(dy/len-(player.bank||0))*Math.min(1,dt*9);
  const gearSpeed=1+gearBonus('speed')+gearBonus(player.overdrive>0?'rageSpeed':'calmSpeed')+(hearts<=2?gearBonus('lowSpeed'):0);
- const travel=speed*gearSpeed*(1+(ranchMission?.speed||0))*dt/len;
+ const travel=speed*gearSpeed*dt/len;
  player.x=clamp(player.x+dx*travel,30,W-32);
  player.y+=dy*travel;
 }
@@ -3617,7 +3578,6 @@ function updateGameplay(dt){
  threat+=(targetThreat-threat)*Math.min(1,dt*.25);
  const previousRunTime=runTime;runTime+=dt;
  updateRanchClock(dt);
- if(ranchMission){updateRanchFlight(dt);if(state!=='playing')return}
  if(player.contract===1&&runTime>=120)settleContract(true);
  if(gearDrops.length){
   for(const drop of gearDrops)if(!drop.returning)drop.life-=dt;
@@ -3633,7 +3593,7 @@ function updateGameplay(dt){
   if(runMode==='regular'&&previousTime<nextPrecisionAt&&t>=nextPrecisionAt)precisionQueued=true;
  }
  notice=Math.max(0,notice-dt);flash=Math.max(0,flash-dt);shake=Math.max(0,shake-dt*18);
- const nextLevel=Math.floor(t/districtDuration)%levels.length;if(!secret&&!ranchMission&&nextLevel!==levelIndex){levelIndex=nextLevel;notice=4;noticeText=levels[levelIndex]}
+ const nextLevel=Math.floor(t/districtDuration)%levels.length;if(!secret&&nextLevel!==levelIndex){levelIndex=nextLevel;notice=4;noticeText=levels[levelIndex]}
  player.metaQ10Speed=Math.max(0,(player.metaQ10Speed||0)-dt);player.metaRevenge=Math.max(0,(player.metaRevenge||0)-dt);player.metaBottleSpeed=Math.max(0,(player.metaBottleSpeed||0)-dt);player.guardFlash=Math.max(0,player.guardFlash-dt);player.metaAfterSpecial=Math.max(0,(player.metaAfterSpecial||0)-dt);player.metaGuardCooldown=Math.max(0,(player.metaGuardCooldown||0)-dt);player.metaGrazeSpeed=Math.max(0,(player.metaGrazeSpeed||0)-dt);player.metaHitSpeed=Math.max(0,(player.metaHitSpeed||0)-dt);player.metaGrazeInvCooldown=Math.max(0,(player.metaGrazeInvCooldown||0)-dt);const previousRage=player.overdrive;player.overdrive=Math.max(0,player.overdrive-dt);player.metaRageLock=Math.max(0,(player.metaRageLock||0)-dt);if(previousRage>0&&player.overdrive===0)player.metaAfterglow=3*(Number(owns('K2-16'))+Number(owns('K2-22')));else player.metaAfterglow=Math.max(0,player.metaAfterglow-dt);player.inv=Math.max(0,player.inv-dt);player.podCooldown=Math.max(0,player.podCooldown-dt);player.muzzle=Math.max(0,player.muzzle-dt);
  if(player.overdrive>0&&owns('K1-20')){player.metaLightning=(player.metaLightning||0)-dt;if(player.metaLightning<=0){player.metaLightning+=1;const targets=enemies.filter(e=>e.hp>0).sort((a,b)=>Math.hypot(a.x-player.x,a.y-player.y)-Math.hypot(b.x-player.x,b.y-player.y)).slice(0,owns('K1-23')?2:1);for(const e of targets){arcs.push({x:player.x,y:player.y,tx:e.x,ty:e.y,life:.16,maxLife:.16});damageEnemy(e,damage(1.2),e.x,e.y)}}}
  player.verticalWine=Math.max(0,(player.verticalWine||0)-dt);
@@ -3660,7 +3620,7 @@ function updateGameplay(dt){
  if(!secret&&!golden&&!secondAppeared&&t>=840&&!boss&&t<nextBoss){secondAppeared=true;golden={x:1000,y:flyY(W,player.y,34,48),w:44,h:50,age:0,kind:2};notice=4;noticeText='GRUBENLAMPE! SCHIESS SIE AB!'}
  if(golden){golden.x-=80*dt;golden.age+=dt;golden.y=flyY(golden.x,golden.y+Math.sin(golden.age*3)*20*dt,34,45);if(golden.x< -60)golden=null}
  if(!secret&&!boss&&t>=nextBoss)startBoss(nextBoss===bazaarBossTime);if(secret&&!boss&&secretTime>=(secretType===2?60:45))startRuhrBoss();
- if(!boss&&!ranchMission){
+ if(!boss){
   if(!secret&&t<introDuration)spawnIntroWave(previousTime);
   else if(!secret&&bossCount===0&&t>=bazaarStart&&t<bazaarBossTime)spawnBazaarWave(previousTime);
   else if(!secret&&bossCount===2&&t>=laterWaveStart&&t<laterWaveEnd)spawnLaterMainWaves(previousTime);
@@ -3674,11 +3634,9 @@ function updateGameplay(dt){
    spawnBlockerPatrol(dt);
   }
  }
- if(!ranchMission){
-  updatePickupSpawns(dt);updateFieldPowerupSpawns(dt);updateFormation(previousTime);updateArcadeFire(previousTime);
-  if(state!=='playing')return;
-  updateStarRoute(dt);
- }
+ updatePickupSpawns(dt);updateFieldPowerupSpawns(dt);updateFormation(previousTime);updateArcadeFire(previousTime);
+ if(state!=='playing')return;
+ updateStarRoute(dt);
  if(arenaFlight()&&cameraY!==0)keepPilotInFlight(0);
  for(let i=0,count=bullets.length;i<count;i++){
   const b=bullets[i];
@@ -3864,7 +3822,7 @@ function updateGameplay(dt){
  if(power.shieldTime===0)power.shield=0;
  power.beamTime=Math.max(0,power.beamTime-dt);
  if(state!=='playing')return;
- if(ranchDrops.length)moveEggDrops(dt);
+ updateEggFind(dt);
  for(const orb of orbs)if((orb.contractAngle===undefined||orb.age>=contractOrbBurstTime)&&(!orb.starBurst||orb.age>=starOrbFlightTime+starOrbPickupDelay)&&hit(player,orb)){const elite=orb.kind==='elite',bossOrb=orb.kind==='boss';const bonus=.03*(metaCount('B1',[5,10,11,12,14,15,17,18,19])+2*Number(owns('B1-21')))+(owns('B1-16')&&elite?.30:0)+(owns('B1-23')?.60:0)+(owns('Q5')&&player.overdrive>0?.15:0)+(elite?.03*metaCount('B3',[1,2,3,4,6,7,8,9]):0)+(bossOrb?.03*(metaCount('B3',[11,12,14,15,17,18,19])+2*Number(owns('B3-21'))):0)+(bossOrb&&owns('B3-13')?.45:0)+(owns('B3-23')?(elite||bossOrb?.90:-.10):0);xp+=orb.value*(1+bonus)*1.25*orbXpMultiplier*gearFactor('orbXp');orb.collected=true;player.metaOrbs=(player.metaOrbs||0)+1;const wave=(owns('B1-20')&&player.metaOrbs%25===0)||(bossOrb&&owns('B3-22'));if(wave){const radius=112.5+(owns('B1-22')?75:0),amount=damage(3+(owns('B1-22')?1.5:0));ring(player.x,player.y,'#80faff',radius);for(const e of enemies)if(e.hp>0&&Math.hypot(e.x-player.x,e.y-player.y)<radius)damageEnemy(e,amount,e.x,e.y)}}
  orbs=orbs.filter(orb=>!orb.collected&&orb.x+orb.w/2>=0);if(xp>=xpNeeded){offerCards();return}
  for(const p of pickups)if(!p.dead&&(hit(player,p)||p.forkJuice&&starRoute?.fork&&Math.abs(p.x-player.x)<25&&player.y>=110&&player.y<=250)){
@@ -4078,7 +4036,7 @@ function render(still=false){
  }
  if(player&&player.metaBombs)for(const b of player.metaBombs){c.fillStyle='#ffd58b';c.beginPath();c.arc(b.x,b.y,6,0,Math.PI*2);c.fill()}
  for(const orb of orbs)PfertArt.experienceOrb(c,orb);
- for(const egg of ranchDrops)PfertRanchArt.draw(c,egg,egg.x,egg.y,2);
+ if(ranchDrop&&!secret)PfertRanchArt.draw(c,ranchDrop,ranchDrop.x,ranchDrop.y,2);
  if(golden)PfertArt.golden(c,golden);
  const sceneLights=[];
  for(let i=Math.max(0,flashes.length-4);i<flashes.length;i++){
@@ -4135,7 +4093,6 @@ function render(still=false){
  for(const e of enemies)drawEnemyMarks(e);
  drawFormationWarning();
  if(boss){drawBossMarks(boss);PfertArt.bossStrikeWarning(c,boss)}
- if(ranchMission?.gate)PfertArt.starGate(c,ranchMission.gate,0,true,runTime,0);
  if(starRoute&&!starRoute.upper)for(let i=starRoute.index;i<starRoute.gates.length;i++){
   const gate=starRoute.gates[i];
   if(gate.x<=W+28){
@@ -4271,7 +4228,7 @@ function frame(now){
 requestAnimationFrame(frame);
  function snapshot(){const image=document.createElement('canvas');image.width=W;image.height=H;image.getContext('2d').drawImage(canvas,0,0);return image}
  function beginTransition(direction){
-  saveRanch();
+  checkpointRanch();
   starRoute=null;starCave=null;formation=null;arcadeFire=null;
   render();const image=snapshot();cancelCharge();padBlocked=true;padMove={x:0,y:0};
   transition={direction,elapsed:0,image,switched:false};state='transition';sound('transition');throw transitionInterrupt;
