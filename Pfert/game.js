@@ -1475,7 +1475,12 @@ window.addEventListener('keydown',e=>{
  }
  if(state==='inspect'){if(e.code==='Escape'||e.code==='KeyL')closeHitFrame();return}
  if(state==='over'&&(e.code==='KeyL'||e.code==='Enter'&&e.target?.id==='inspect-hit')){e.preventDefault();showHitFrame();return}
- if(state==='encore')return;
+ if(state==='encore'){
+  if(!e.repeat&&(e.code==='Escape'||e.code==='Enter'&&e.target?.id==='victory-home')){
+   e.preventDefault();end(false,true);goToStartMenu();
+  }
+  return;
+ }
 
  if(e.code==='Numpad0'){
   if(state==='menu'){
@@ -3014,10 +3019,11 @@ function end(died=true,victory=false){
  const comeback=comebacks[Math.floor(rand(0,comebacks.length))],build=Object.values(upgrades).reduce((a,b)=>a+b,0);
  overlay.innerHTML=(died?'<div class="eyebrow">✦ DER BASAR HAT DICH AUSGELACHT ✦</div><h1>OH PFERT<span>✦</span></h1>'+
   '<p class="roast">'+roasts[roast]+'</p><p class="comeback">'+comeback+'</p>':victory?'<h1>Abspann · Pascha besiegt</h1>':'<h1>Runde beendet</h1>')+
+  '<button id="result-home">Zurück zum Hauptmenü · Esc / Start</button>'+
   '<p class="run-stats">'+numberLabel.format(score)+' Punkte · '+clock(runTime)+' überlebt · Stufe '+level+' · '+build+' Karten · '+player.skill.title+'</p>'+
   damageSummary()+(died&&player.fatalFrame?'<button id="inspect-hit">Trefferlupe öffnen · L / Y</button>':'')+flightSummary()+'<div class="result-actions"><button id="again">ICH BIN NOCH NICHT FERTIG →</button>'+
   (metaAvailable?'<button id="talents">TALENTBAUM · '+metaData.points+' PUNKTE · T / B</button>':'')+
-  '<button id="result-home">Hauptmenü · Esc / Start</button></div>'+
+  '</div>'+
   '<p class="hint">ENTER<span class="pad-only"> / '+padHint(0)+'</span></p>'+talentProgress+(results?bestTimeSummary(results.best)+scoreTable(results):'')+buildDetails();
  overlay.scrollTop=0;
  bindHomeControls();
@@ -3296,9 +3302,10 @@ function damagePart(part,amount,x,y,bossFactor=1){
  notice=3;noticeText='BESIEGT · '+bosses[defeated.i].toUpperCase();
  if(defeated.i===2&&runMode==='regular'&&!player.encore){
   state='encore';cancelCharge();padBlocked=true;
-  overlay.innerHTML='<h2>Pascha besiegt</h2><p>'+score+' Punkte · '+clock(runTime)+'</p><button id="credits">Abspann und Wertung · A</button><button id="encore">Zugabe spielen · B</button>';
+  overlay.innerHTML='<h2>Pascha besiegt</h2><p>'+score+' Punkte · '+clock(runTime)+'</p><button id="credits">Abspann und Wertung · A</button><button id="encore">Zugabe spielen · B</button><button id="victory-home">Zurück zum Hauptmenü · Esc / Start</button>';
   overlay.classList.remove('hidden');document.getElementById('credits').addEventListener('click',()=>end(false,true));
   document.getElementById('encore').addEventListener('click',continueEncore);
+  document.getElementById('victory-home').addEventListener('click',()=>{end(false,true);goToStartMenu()});
   document.getElementById('credits').focus?.();
  }
 }
@@ -4167,7 +4174,8 @@ function pollGamepad(now=Date.now()){
  }
  else if(state==='over'&&target&&!padPrev.target){showHitFrame()}
  else if(state==='encore'){
-  if(a&&!padPrev.a)end(false,true);
+  if(menu&&!padPrev.menu){end(false,true);goToStartMenu()}
+  else if(a&&!padPrev.a)end(false,true);
   else if(rage&&!padPrev.rage)continueEncore();
  }else if(state==='talents'){if(left&&!padPrev.left)moveTalent(-1,0);if(right&&!padPrev.right)moveTalent(1,0);if(up&&!padPrev.up)moveTalent(0,-1);if(down&&!padPrev.down)moveTalent(0,1);if(a&&!padPrev.a)document.getElementById('meta-buy').click();if(rage&&!padPrev.rage){metaBStart=now;metaBLong=false}if(rage&&metaBStart!==null&&!metaBLong&&now-metaBStart>=700){metaBLong=true;document.getElementById('meta-back').click()}if(!rage&&padPrev.rage&&metaBStart!==null){if(!metaBLong)sellSelectedTalent();metaBStart=null;metaBLong=false}if(menu&&!padPrev.menu)document.getElementById('meta-back').click()}else if(state==='upgrade'){if(left&&!padPrev.left)selectCard(selectedCard-1);if(right&&!padPrev.right)selectCard(selectedCard+1);if(confirm&&!padPrev.confirm)chooseCard(selectedCard)}else if(state==='skill'){
   if(confirm&&!padPrev.confirm)cycleContract();

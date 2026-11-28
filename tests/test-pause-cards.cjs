@@ -212,3 +212,18 @@ for(const input of ['Escape','Enter','controller']){
  assert.equal(a.get().state,'menu','Hauptmenü über '+input);
 }
 console.log('OK: Pausen, Portal, Kartenangebote, Rundenabbruch, Herzverlust und einmaliger Todessound.');
+for(const input of ['click','Escape','Enter','controller']){
+ a.reset();a.startBoss();a.startBoss();a.startBoss();
+ const victoryBoss=a.get().boss;
+ for(const part of victoryBoss.parts)a.damagePart(part,Infinity,0,0);
+ assert.equal(a.get().state,'encore');
+ assert.match(dom.overlay.innerHTML,/id="victory-home"/);
+ if(input==='click')dom['victory-home'].onclick();
+ else if(input==='controller'){poll();pressPad(9)}
+ else{
+  if(input==='Enter')focused=dom['victory-home'];
+  press(input);
+ }
+ assert.equal(a.get().state,'menu','Startbildschirm nach Sieg über '+input);
+ assert.equal(a.get().player,null);
+}
