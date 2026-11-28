@@ -38,6 +38,10 @@
 
 ### P1 · Schwierigkeit und Lesbarkeit
 
+##### 3.2.1
+
+- [x] **Zerstörte Großwesir-Teile sichtbar lassen.** Der Großwesir behält seine gesamte Silhouette. Zerstörte Segmente werden an Ort und Stelle abgedunkelt. Die Bruchpartikel und der Trefferblitz bleiben erhalten. Der vorhandene Lesbarkeitstest prüft die Bruchpartikel, die direkte visuelle Abnahme ist offen.
+
 #### 3.3
 
 - [x] **Ansturm in eine Käsekiste locken.** Vorschlag: In einer einzelnen Basarwelle hängt eine optional erreichbare Käsekiste. Pfert stellt sich vor die Kiste, lässt einen Gegner seine Position erfassen und weicht seitlich aus. Nur dessen festgelegter Ansturm bricht die Kiste auf und gibt einen Schutzschild für den laufenden Run frei. Die Kiste selbst verursacht keinen Kontaktschaden; Kistenrisse und Ansturmzeichen erklären die Gelegenheit ohne Spielfeldtext. Einfache Ausweichroute offenlassen, keine Zusatztaste und keine weiteren Spawns. Erster Umfang: eine Kiste, ein bestehendes Flugprofil, ein bereits vorhandener Schild-Drop. [Ansturm in Pfert](ARCHITEKTUR.md) · [Arcade-Inspiration: Gegner als Vorteil in Darius Gaiden](https://store.steampowered.com/app/1638330/Darius_Cozmic_Collection_Arcade/). Die Käsekiste nutzt einen Gegner der letzten Basarwelle. Ein qualifizierter, kontaktfreier Ansturm kann genau einen Schild freigeben. Die Zeichnung zeigt Holzbretter, Beschläge und eine Bruchfuge.

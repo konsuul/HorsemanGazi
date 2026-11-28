@@ -1778,20 +1778,9 @@ const PfertArt = (() => {
  function boss(ctx,b,ruhr){
   const sprite=bossSprite(b.i,ruhr?3:0);
   ctx.save();ctx.translate(Math.round(b.x),Math.round(b.y));
-  const missing=b.i===0?b.parts.filter(part=>part.role===2&&part.hp<=0):[];
-  ctx.save();
-  if(missing.length){
-   ctx.beginPath();ctx.rect(-135,-135,270,270);
-   for(const part of missing){
-    part.points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();
-   }
-   ctx.clip('evenodd');
-  }
   spriteShadow(ctx,sprite,7,0);
   placeSprite(ctx,sprite,7,0);
-  ctx.restore();
   for(const part of b.parts){
-   if(missing.includes(part))continue;
    ctx.save();ctx.beginPath();part.points.forEach((point,i)=>i?ctx.lineTo(point[0],point[1]):ctx.moveTo(point[0],point[1]));ctx.closePath();ctx.clip();
    if(part.flash>0){placeSprite(ctx,whiteMask(sprite),7,0,1)}
    else if(part.hp>0&&part.slowTime>0){ctx.globalAlpha=.17;placeSprite(ctx,lightMask(sprite,'#8be3ff'),7,0,1)}

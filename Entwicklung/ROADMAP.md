@@ -9,6 +9,7 @@ Jeder Punkt hat eine feste ID direkt über seinem Eintrag. IDs beim Ergänzen, V
 - **1.2.** Die menschliche Verständlichkeitsprüfung ohne Erklärung ist offen.
 - **1.3.** Konsuul bestätigte die bisherige Kamerafahrt. Die neue, kleinere Ausdehnung und der sichtbare Übergang aus den festen Arenen sind noch nicht im Spiel abgenommen.
 - **2.1, 2.2, 2.2.1 und 2.4.** Der alte Ranch-Test deckt nur Teile der Speicher-, Brut- und Variantendaten ab. Der heutige Menüzugang, die neue Darstellung und die Berufspfade sind noch nicht direkt abgenommen.
+- **3.2.1.** Das stehenbleibende, abgedunkelte Segment des Großwesirs ist im Kampf noch visuell abzunehmen.
 - **3.3 und 3.3.1.** Ein direkter Nachweis für die Manöver und die Lesbarkeit der beiden Marker im Kampf fehlt.
 
 ## Vorschläge von Konsuul
