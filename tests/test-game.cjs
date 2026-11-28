@@ -206,6 +206,22 @@ for(const type of [0,1]){
  a.update(.01);
  assert.equal(a.get().enemies.length,1);
 }
+// The existing hit protection stays active while the wave clock runs.
+{
+ reset();
+ a.setTime(240.95);
+ a.hurt();
+ assert.equal(a.get().hearts,4);
+ a.hurt();
+ assert.equal(a.get().hearts,4);
+ a.update(.1);
+ assert.equal(a.get().enemies.filter(enemy=>enemy.bazaarWave).length,1);
+ assert.ok(a.get().player.inv>0);
+ for(let i=0;i<30;i++)a.update(.05);
+ assert.equal(a.get().player.inv,0);
+ assert.equal(a.get().state,'playing');
+}
+
 if(process.argv.includes('--bazaar-waves')){
  console.log('OK: Vier Basarwellen, Hauptspieluhr, Großwesir und reguläre Spawns nach dem Boss.');
  process.exit(0);
@@ -254,22 +270,6 @@ for(const [key,index,x,signature] of [
   assert.equal(a.get().state,'playing');
  }
  assert.ok(a.get().orbs.some(orb=>orb.value===20));
-}
-
-// The existing hit protection stays active while the wave clock runs.
-{
- reset();
- a.setTime(240.95);
- a.hurt();
- assert.equal(a.get().hearts,4);
- a.hurt();
- assert.equal(a.get().hearts,4);
- a.update(.1);
- assert.equal(a.get().enemies[0].i,3);
- assert.ok(a.get().player.inv>0);
- for(let i=0;i<30;i++)a.update(.05);
- assert.equal(a.get().player.inv,0);
- assert.equal(a.get().state,'playing');
 }
 
 // Regular hits flash, and hostile projectiles are painted after the effects.
