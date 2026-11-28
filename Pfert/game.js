@@ -45,7 +45,8 @@ function terrainProfile(){
 function flightEdges(x,profile=terrainProfile()){
  if(arenaFlight())return {top:62,bottom:H};
  const position=(Math.max(0,x)+(secret?secretTime:t)*24)/218;
- const index=Math.floor(position)%4,blend=position%1;
+ const segment=Math.floor(position);
+ const index=((segment%4)+4)%4,blend=position-segment;
  const mix=values=>values[index]+(values[index+1]-values[index])*blend;
  return {top:mix(profile.upper),bottom:mix(profile.lower)};
 }
