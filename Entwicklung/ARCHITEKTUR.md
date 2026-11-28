@@ -1,6 +1,6 @@
 # Pfert – Spielarchitektur
 
-Stand der Einzelspieler-Implementierung in Version 1.0.6. Die Formeln beziehen sich auf Spielzeit in Sekunden, Positionen in Canvas-Pixeln und intern ungerundete Schadenswerte. Die [Spielanleitung](README.md) beschreibt die Bedienung. Anforderungen und offene Balancefragen stehen in der [Roadmap](ROADMAP.md).
+Stand der Einzelspieler-Implementierung in Version 1.1.8. Die Formeln beziehen sich auf Spielzeit in Sekunden, Positionen in Canvas-Pixeln und intern ungerundete Schadenswerte. Die [Spielanleitung](README.md) beschreibt die Bedienung. Anforderungen und offene Balancefragen stehen in der [Roadmap](ROADMAP.md).
 
 ## Einstiegspunkte
 
@@ -12,7 +12,7 @@ Stand der Einzelspieler-Implementierung in Version 1.0.6. Die Formeln beziehen s
 | [sound.js](../Pfert/sound.js) | Synthetische Kampfsignale mit Stimmenlimit und Prioritäten, Musikplaylist und Lautstärke |
 | [meta.js](../Pfert/meta.js) und [meta-data.js](../Pfert/meta-data.js) | Talentgraph, Kauf, Verkauf, Speicherung, importierbare Sicherung sowie generierte Texte und Icons |
 
-`index.html` lädt `sound → assets → art → meta → meta-data → game`. Die Skripte laufen direkt im Browser. `Pfert/` ist der vollständige Spielordner für ZIP und GitHub Pages. [Deployment](DEPLOYMENT.md)
+`index.html` lädt `sound → assets → art → meta → meta-data → ranch → ranch-art → game`. Die Skripte laufen direkt im Browser. `Pfert/` ist der vollständige Spielordner für ZIP und GitHub Pages. [Deployment](DEPLOYMENT.md)
 
 ## Rundenablauf und Zeitsystem
 
@@ -20,9 +20,15 @@ Stand der Einzelspieler-Implementierung in Version 1.0.6. Die Formeln beziehen s
 - `frame` fragt den Controller ab, begrenzt den Simulationsschritt auf 0,05 s und ruft `update` über `requestAnimationFrame` auf. `updateGameplay` läuft in `playing`. Kartenauswahl (`upgrade`), Pause samt Ausrüstung (`paused`), Talentbaum und Rundenauswertung halten die Simulation an. Fokusverlust setzt Bewegungs- und Tastenzustand zurück und pausiert die laufende Runde. Der Controller muss nach blockierten Zustandswechseln erst losgelassen werden.
 - `runTime` zählt aktive Zeit in Haupt- und Geheimgebieten für Talentpunkte, Patronen, Windschatten und Rundenauswertung. `t` zählt Hauptspielzeit für Gebiete, Wellen, Hauptbosse und Portale. `secretTime` läuft im aktuellen Ruhrpott-Abstecher. `transition` hat eine eigene Zeitspanne von 3 s und wechselt das Gebiet nach 1,5 s.
 - Ein Spielschritt prüft zuerst fällige Karten und aktualisiert Uhren, Bedrohung und Timer. Danach folgen Bewegung, Autofeuer und Spawns, die Bewegung der Projektile und Gegner, Bossverhalten, Treffer, Orbs, Flaschen und Ausrüstung. Ein Tod stoppt die weitere Simulation im selben Schritt. `beginTransition` beendet den aktuellen Spielschritt gezielt, damit nach dem Portalwechsel keine alten Kollisionen verarbeitet werden.
-- Tastatur und Controller speisen dieselbe Bewegung. `updateGameplay` normalisiert diagonale Eingaben und begrenzt die Figur auf x = 30–928 und y = 90–506. Die Basisgeschwindigkeit beträgt `220 × 1,15 × 1,05 × 1,15` px/s vor Karten, Talenten und Ausrüstung. Beim Schaumwein ersetzt 300 den Wert 220.
+- Tastatur und Controller speisen dieselbe Bewegung. `updateGameplay` normalisiert diagonale Eingaben und begrenzt die Figur auf x = 30–928. Obere und untere Fluggrenzen liefert das Geländeprofil. Die Basisgeschwindigkeit beträgt `220 × 1,15 × 1,05 × 1,15` px/s vor Karten, Talenten und Ausrüstung. Beim Schaumwein ersetzt 300 den Wert 220.
 
 [Rundenstart](../Pfert/game.js#L809) · [Simulation](../Pfert/game.js#L2714) · [Frame und Portalübergänge](../Pfert/game.js#L3210)
+
+## Vertikaler Flugraum
+
+Figuren, Trefferflächen, Geschosse und Gelände verwenden Weltkoordinaten. Die Kamera zieht ihre Y-Position bei der Wiedergabe der Spielfeldebene ab. Die Kulisse deckt den Canvas ab, das HUD wird danach ohne Kameratransformation gezeichnet. Die Kamera folgt außerhalb der Totzone bei Bildschirm-Y 161–407 und hält Pfert auch bei schnellen Bewegungen im Ausschnitt. Für eine Räumstrahl-Zielwahl über den Zeiger wird die Kamera-Y-Position zur Bildschirmposition addiert. Räumstrahl, Suchraketen und Käserausch wählen Ziele am sichtbaren Ausschnitt. Verfolgte Ziele werden bei jedem Tick erneut auf Sicht geprüft.
+
+Die fünf Bezirke und beide Ruhrpott-Gebiete nutzen interpolierte, horizontal laufende Ober- und Unterkanten. Dieselben Kanten begrenzen Pferts Bewegung und bilden die gezeichnete Flugfläche. Weicher Himmel am Bosporus öffnet die Vertikale, Dächer und Felsen verengen sie im Basar und im Stollen. Einführungswellen, Boss-, Formations-, Gabel- und Arkadenphasen behalten eine feste, breite Arena. Warnstreifen behalten dort ihre bekannten Positionen. Spielfigur und Kamera werden beim Übergang begrenzt, bevor Schaden ausgewertet wird. Die Lebensdauer und äußerste Begrenzung von Geschossen verwenden Weltkoordinaten. Feindgeschosse hinter der Geländekante verschwinden. Standardgegner feuern erst bei sichtbarem Ursprung.
 
 ## Begegnungen und Schwierigkeitsanstieg
 
@@ -57,6 +63,10 @@ Elite-Chance = t > 120 ? min(0,22, 0,06 + t / 4500) : 0
 Seltene Gegner haben `8 × (1 + threat × 0,6)` HP. Der reguläre Feuerabstand sinkt mit dem Faktor `1 / (1 + threat × 0,16)` und bei Eliten zusätzlich mit `1 / 1,12`. Der Feuertimer normaler Gegner einschließlich Eliten und Einführungswellen läuft mit Faktor 0,7: dadurch entstehen langfristig 30 % weniger Projektile, bei unveränderten Salven. Das gilt bereits für den ersten Schuss; ein bisheriger Abstand von 2 s dauert nun rund 2,86 s. Die Zielposition wird weiterhin 0,55 s vor dem Schuss gespeichert. Formationen, Maschinen, rückwärtige Gegner, Blocker und seltene Gegner behalten ihre bisherigen Feuertimer; Bosse bleiben unverändert.
 
 [Wellen und Spawns](../Pfert/game.js#L1694) · [Standardgegner](../Pfert/game.js#L1779) · [Bedrohung](../Pfert/game.js#L2718)
+
+### Optionales Basar-Manöver
+
+Ein Gegner der letzten Basarwelle vor dem Großwesir kündigt den vorhandenen Ansturm an. Kiste und Dachfirst wechseln zwischen Begegnungen. Der Ansturm speichert Pferts Position nach dem Ausholen. Die Kiste wertet die Kreuzung zwischen Ansturmsegment und Kistenhöhe aus. Der Dachfirst braucht eine passende festgelegte Höhe, eine anschließende Spuränderung und ein Vorbeiziehen. In beiden Fällen verhindert Kontakt während des Ansturms die Freigabe, auch bei aktiver Unverwundbarkeit. Ein einziges Flag pro Begegnung verhindert mehrfache Schild-Drops. Kiste und Dachfirst blockieren die Flugroute nicht und richten keinen Schaden an.
 
 ## Bosse und Segment-Lebenspunkte
 
@@ -158,6 +168,14 @@ Direkttreffer, Brennen, Splitter, Ketten und Flächenschaden haben eigene Pfade.
 - Normale Abschüsse zählen `round((100 + Gegnerindex × 35) × Elitefaktor × (1 + min(2, combo × 0,04)) × Ladefaktor)` Punkte. Die Kette hält vier Sekunden seit dem letzten Abschuss. Ein Bosssegment bringt 500 Punkte, der Bossabschluss zusätzlich `2000 + Boss-ID × 500`. `saveScore` schreibt bei regulärem Tod die jüngsten zehn Runs unter `pfert-scoreboard-v1` und sortiert für die Anzeige nach Punkten, bei Gleichstand jüngere Runs zuerst. Freiwilliges Rundenende erzeugt eine Auswertung ohne Punktetafeleintrag.
 
 [Talentgraph und Speicherung](../Pfert/meta.js) · [Talentgutschrift](../Pfert/game.js#L431) · [Punktetafel](../Pfert/game.js#L2242)
+
+## Pferteranch
+
+- Der Hauptmenüeintrag öffnet die Ranch mit Brutübersicht, Pfohlen, Vorräten, Berufen und Anatolien-Ausfahrten. Richtungen wählen, Enter beziehungsweise die reguläre Controller-Bestätigung öffnet die Auswahl. Missionen haben keine zusätzlichen Flugbefehle und zählen nicht für Bestzeiten oder Talentpunkte.
+- Der Ranch-Speicher behält den Schlüssel des Ranch-Prototyps und migriert Version 1 zu Version 2. Eier, Pfohlen und Missionen haben fortlaufende IDs. Alte Eier ohne Mutator erhalten die Standardpalette und das Standardmuster. Eine Schreibprüfung vergleicht den geladenen Speicherwert mit dem aktuellen. Bei zwischenzeitlicher Änderung wird der neuere Stand geladen. Ei-Aufnahme, Schlupf, Missionsabschluss und Vorratsänderungen werden gemeinsam mit ihrem Ergebnis gespeichert.
+- Berechtigte Standardgegner können ab 30:00 Hauptspielzeit im regulären Abenteuer Eier abwerfen. Die Trefferquote beträgt 0,7 %, der Mindestabstand 45 s. Die vier Seltenheiten haben 64/26/9/1 % Gewicht und brüten 5/10/20/60 Minuten. Nur aktive reguläre Spielzeit zählt zur Brut. Farbe und Muster werden unabhängig gezogen und per Varianten-ID zusammen mit den beiden Merkmalen vererbt.
+- Weinberg und Dorfmarkt haben eigene Gegnerfolgen. Handflüge erfordern Durchhalten und mindestens sechs Abschüsse. Verletzungen und Abschüsse beeinflussen die Beute. Ein ausgesandtes Pfohlen belegt den Missionsplatz bis zur Abholung und erhält feste Ausbeute. Training kostet Käse und gibt EP, Skillränge kosten Wein und Skillpunkte. Der Voltigierhengst verbessert Beweglichkeit und Reisezeit. Der Bauarbeiterhengst trägt mehr und kann im Handflug ein Abkürzungstor nehmen. Der Bauerhengst liefert mehr Käse. Der Currywurststandhengst verpackt Käse als Proviant für die Ausfahrt.
+- Fame ergibt sich aus vorhandenen Pfohlen, vergebenen Berufen und erstmalig gemeisterten Zielen. Ein wiederholter Abschluss desselben Ziels erhöht Fame nicht erneut. Die Schwelle benötigt 100 Fame, drei ausgebildete Pfohlen und zwei Berufe.
 
 ## Darstellung, Audio und Debug
 

@@ -26,6 +26,61 @@ const bosses = ['Großwesir der Teppiche','Sultan der Kaffeekessel','Pascha der 
 const mainBossOrder=[0,1,2,3,4,7,8];
 const levels = ['DIE GOLDENE STADT','DER GROSSE BASAR','DIE STERNE DER WÜSTE','DER TÜRKISE BOSPORUS','DER PALAST IM MORGENROT'];
 const districtDuration=180;
+const terrainProfiles=[
+ {upper:[12,-55,-68,-36,12],lower:[567,622,582,610,567],stone:'#493e54',edge:'#9e7890'},
+ {upper:[84,40,-64,35,84],lower:[495,550,615,540,495],stone:'#493048',edge:'#cc9176'},
+ {upper:[-32,-76,-50,-92,-32],lower:[634,579,617,558,634],stone:'#76504b',edge:'#e7b080'},
+ {upper:[-92,-110,-80,-108,-92],lower:[640,650,628,654,640],stone:'#244c60',edge:'#82ced2'},
+ {upper:[58,-52,-76,-16,58],lower:[572,624,545,600,572],stone:'#4b425f',edge:'#b99abd'},
+ {upper:[108,58,-45,24,108],lower:[467,520,569,496,467],stone:'#303747',edge:'#9da4a3'},
+ {upper:[95,20,65,-27,95],lower:[508,458,573,525,508],stone:'#42313c',edge:'#cc9378'}
+];
+let cameraY=0;
+function arenaFlight(){
+ return !!(boss||arcadeFire||formation||starRoute?.fork||!secret&&!ranchMission&&t<introDuration);
+}
+function terrainProfile(){
+ return terrainProfiles[secret?4+secretType:levelIndex]||terrainProfiles[0];
+}
+function flightEdges(x,profile=terrainProfile()){
+ if(arenaFlight())return {top:62,bottom:H};
+ const position=(Math.max(0,x)+(secret?secretTime:t)*24)/218;
+ const index=Math.floor(position)%4,blend=position%1;
+ const mix=values=>values[index]+(values[index+1]-values[index])*blend;
+ return {top:mix(profile.upper),bottom:mix(profile.lower)};
+}
+function flyY(x,y,insetTop,insetBottom=insetTop){
+ const edge=flightEdges(x);
+ return clamp(y,edge.top+insetTop,edge.bottom-insetBottom);
+}
+function keepPilotInFlight(dt){
+ player.y=flyY(player.x,player.y,Math.ceil(player.h/2)+13,Math.ceil(player.h/2)+19);
+ if(arenaFlight()){cameraY=0;return}
+ const screenY=player.y-cameraY;
+ const target=clamp(player.y-clamp(screenY,161,407),-190,160);
+ cameraY+=(target-cameraY)*Math.min(1,dt*10);
+ // Fast movement cannot leave the visible play area while the camera catches up.
+ cameraY=clamp(cameraY,player.y-475,player.y-100);
+}
+function aimVisible(point){
+ if(!point||point.x<0||point.x>W||point.y<62+cameraY||point.y>H+cameraY)return false;
+ const edge=flightEdges(point.x);
+ return point.y>=edge.top&&point.y<=edge.bottom;
+}
+function drawTerrain(){
+ if(!player||state==='menu'||arenaFlight())return;
+ const profile=terrainProfile();
+ for(const side of ['top','bottom']){
+  const outer=side==='top'?-160:720;
+  c.fillStyle=profile.stone;c.beginPath();c.moveTo(0,outer);
+  for(let x=0;x<=W;x+=8)c.lineTo(x,flightEdges(x,profile)[side]);
+  c.lineTo(W,outer);c.closePath();c.fill();
+  c.strokeStyle=profile.edge;c.lineWidth=3;c.beginPath();
+  c.moveTo(0,flightEdges(0,profile)[side]);
+  for(let x=8;x<=W;x+=8)c.lineTo(x,flightEdges(x,profile)[side]);
+  c.stroke();
+ }
+}
 const powerNames = ['Rotwein','Weißwein','Rosé','Portwein','Schaumwein','Traubenmost','Riesling','Merlot','Malbec','Muskat','Sherry','Madeira','Eiswein','Cabernet','Tokaj','Burgunder'];
 const weaponNames = ['GLUTSALVE','PERLMUTT-FÄCHER','ROSEN-SUCHER','PORT-LASER','KORKENBLITZ','TRAUBENMOST','PRISMA-SPLITTER','SUCHE DER SÄGE','DONNERKETTE','MONDORBIT','SHERRY-MÖRSER','ECHO-WELLE','FROSTFÄCHER','KÄSE-VORTEX','GEWITTERKANONE','PHOENIX-FLUG'];
 const weaponElements=['fire','frost','fire','lightning','lightning',null,'earth','earth','lightning','earth','earth','frost','frost','earth','lightning','fire'];
@@ -322,7 +377,7 @@ function chooseGearDrop(isBoss){
 function dropGear(x,y,isBoss=false,returning=false){
  if(state!=='playing')return;
  const item=chooseGearDrop(isBoss);
- if(item)gearDrops.push({item,x:clamp(x,22,W-22),y:clamp(y,88,H-22),w:30,h:30,life:gearDropDuration,returning});
+ if(item)gearDrops.push({item,x:clamp(x,22,W-22),y:flyY(x,y,24),w:30,h:30,life:gearDropDuration,returning});
  return item;
 }
 function collectGear(){
@@ -801,14 +856,14 @@ const comebacks=['Nochmal. Der Basar soll gefälligst vor dir zittern.','Neue Ru
 function addRage(amount,source){const graze=source==='grazeRage';if(!player||player.overdrive>0||player.metaRageLock>0)return;const before=player.rage;const rate=(1+.015*metaCount('K2',[1,2,3,4,6,7,8,9])+.03*(metaCount('K3',[11,12,14,15,17,18,19])+2*Number(owns('K3-21')))+(graze?.03*metaCount('K3',[1,2,3,4,6,7,8,9]):0))*(owns('S3')?1.06:1)*(owns('K1-23')?.85:1)*(owns('K2-23')?.8:1);player.rage=clamp(player.rage+amount*.5*rate*(1+gearBonus('allRage')+gearBonus(source)),0,100);if(before<100&&player.rage>=100){sound('ready');notice=2;noticeText='KÄSERAUSCH BEREIT · Q'}}
 function onPlayfield(s){
  const hw=(s.w||0)/2,hh=(s.h||0)/2;
- return s.x+hw>=0&&s.x-hw<=W&&s.y+hh>=62&&s.y-hh<=H;
+ return s.x+hw>=0&&s.x-hw<=W&&s.y+hh>=62+cameraY&&s.y-hh<=H+cameraY;
 }
 function clearRageShots(){
  const warned=boss?.special;
  if(warned&&warned.wait>0&&warned.wait<=.24)warned.overture=true;
  shots=shots.filter(s=>!onPlayfield(s));
 }
-function activateRage(){if(state!=='playing'||player.rage<100||player.overdrive>0)return false;player.rage=0;player.overdrive=rageBaseDuration*(1+.06*metaCount('K1',[5,10])+.06*metaCount('K2',[5,10])+.03*(metaCount('K2',[11,12,14,15,17,18,19])+2*Number(owns('K2-21'))))*(owns('K2-23')?2.05:1)*gearFactor('rageDuration');player.metaRageMax=player.overdrive;player.metaAfterglow=0;player.metaLightning=1;heal(2);player.inv=Math.max(player.inv,owns('K3-13')?.85:.65);clearRageShots();if(owns('K3-22'))player.inv=Math.max(player.inv,1.5);if(owns('K3-23')){player.inv=Math.max(player.inv,3);player.metaRageLock=player.overdrive+5}for(const e of enemies){if(e.hp>0&&e.x+e.w/2>=0&&e.x-e.w/2<=W&&e.y+e.h/2>=62&&e.y-e.h/2<=H){e.hp=0;death(e)}}enemies=enemies.filter(e=>e.hp>0);ring(player.x,player.y,'#b6f8ff',180);flashes.push({x:player.x,y:player.y,r:100,life:.15,maxLife:.15});shake=4;notice=2;noticeText='KÄSERAUSCH!';sound('overdrive');return true}
+function activateRage(){if(state!=='playing'||player.rage<100||player.overdrive>0)return false;player.rage=0;player.overdrive=rageBaseDuration*(1+.06*metaCount('K1',[5,10])+.06*metaCount('K2',[5,10])+.03*(metaCount('K2',[11,12,14,15,17,18,19])+2*Number(owns('K2-21'))))*(owns('K2-23')?2.05:1)*gearFactor('rageDuration');player.metaRageMax=player.overdrive;player.metaAfterglow=0;player.metaLightning=1;heal(2);player.inv=Math.max(player.inv,owns('K3-13')?.85:.65);clearRageShots();if(owns('K3-22'))player.inv=Math.max(player.inv,1.5);if(owns('K3-23')){player.inv=Math.max(player.inv,3);player.metaRageLock=player.overdrive+5}for(const e of enemies){if(e.hp>0&&onPlayfield(e)){e.hp=0;death(e)}}enemies=enemies.filter(e=>e.hp>0);ring(player.x,player.y,'#b6f8ff',180);flashes.push({x:player.x,y:player.y,r:100,life:.15,maxLife:.15});shake=4;notice=2;noticeText='KÄSERAUSCH!';sound('overdrive');return true}
 
 function clock(s){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0')}
 function sound(kind,strong=false){if(typeof PfertSound!=='undefined')PfertSound.play(kind,strong)}
@@ -816,7 +871,197 @@ function reset(skill=baseSkills[0]){startRun('regular',skill)}
 let starRoute=null,nextStarRoute=100,starRouteIndex=0;
 let formation=null, arcadeFire=null;
 let flightStats;
+let ranchData=null,ranchStorage=null,ranchWritable=false,ranchAttemptAt=0,ranchDirty=false,ranchSaveFailed=false,ranchDrops=[];
+let ranchActions=[],ranchSelection=0,ranchFoal=0,ranchMission=null,homeSelection=0;
+function loadRanch(){
+ if(typeof PfertRanch==='undefined')return;
+ try{ranchStorage=window.localStorage}catch{}
+ const result=PfertRanch.load(ranchStorage);
+ ranchData=result.data;ranchWritable=result.writable;ranchAttemptAt=ranchData.active;ranchDirty=false;
+ if(PfertRanch.advance(ranchData,0))saveRanch(true);
+}
+function saveRanch(force=false){
+ if(!ranchWritable||!ranchData)return false;
+ if(!force&&!ranchDirty)return true;
+ ranchAttemptAt=ranchData.active;
+ ranchSaveFailed=!PfertRanch.save(ranchStorage,ranchData);
+ if(ranchSaveFailed){
+  const latest=PfertRanch.load(ranchStorage);
+  ranchData=latest.data;ranchWritable=latest.writable;ranchAttemptAt=ranchData.active;
+ }
+ ranchDirty=false;
+ return !ranchSaveFailed;
+}
+function updateRanchClock(dt){
+ if(runMode!=='regular'||player.immortal||!ranchData||!ranchWritable||dt<=0)return;
+ ranchDirty=true;
+ const hatched=PfertRanch.advance(ranchData,dt);
+ if(hatched||ranchData.active-ranchAttemptAt>=5)saveRanch();
+}
+function maybeDropEgg(e){
+ if(!ranchWritable||runMode!=='regular'||player.immortal||secret||!e.regularSpawn||!onPlayfield(e)||t<(player.nextEggDrop||0))return;
+ const egg=PfertRanch.rollDrop(ranchData,t,ranchDrops.length);
+ if(!egg)return;
+ player.nextEggDrop=t+45;
+ ranchDrops.push({...egg,x:clamp(e.x,22,W-22),y:flyY(e.x,e.y,22),w:36,h:36});
+}
+function moveEggDrops(dt){
+ for(const egg of ranchDrops){
+  egg.x-=45*dt;
+  if(ranchWritable&&hit(player,egg)&&PfertRanch.collect(ranchData,egg)){
+   egg.collected=saveRanch(true);
+   if(egg.collected){sound('pickup');ring(egg.x,egg.y,'#f9dfac',42)}
+  }
+ }
+ ranchDrops=ranchDrops.filter(egg=>!egg.collected&&egg.x+egg.w/2>=0);
+}
+function selectRanchAction(i,focus=true){
+ ranchSelection=(i+ranchActions.length)%ranchActions.length;
+ if(focus)document.getElementById(ranchActions[ranchSelection].id)?.focus?.();
+}
+function showRanch(){
+ if(state!=='menu')return;
+ loadRanch();
+ if(!ranchData)return;
+ state='ranch';ranchSelection=0;padBlocked=true;cancelCharge();
+ renderRanch();
+}
+function renderRanch(message=''){
+ const R=PfertRanch,data=ranchData;
+ ranchActions=[];
+ const button=(id,label,action,enabled=true)=>{
+  if(enabled)ranchActions.push({id,action});
+  return '<button id="'+id+'"'+(enabled?'':' disabled')+'>'+label+'</button>';
+ };
+ const change=callback=>{
+  if(!callback(ranchData))return;
+  const saved=saveRanch(true);
+  renderRanch(saved?'':'Der aktuelle Speicherstand wurde neu geladen.');
+ };
+ const cards=[];
+ const animals=(items,hatched)=>items.length?'<ul class="ranch-cards">'+items.map(item=>{
+  cards.push({item,hatched});
+  const tier=R.tierOf(item.tier),palette=R.palettes[item.palette],pattern=R.patterns[item.pattern];
+  const detail=hatched?button('ranch-foal-'+item.id,'Pfohlen '+item.id+' · '+tier.name,()=>{ranchFoal=item.id;renderRanch()}):
+   '<strong>'+tier.name+'</strong><small>Schlüpft in '+clock(Math.max(0,Math.ceil(item.hatchAt-data.active)))+'</small>';
+  return '<li><canvas id="ranch-animal-'+item.id+'" width="72" height="56" aria-hidden="true"></canvas><div>'+detail+
+   '<small>'+palette.name+' · '+pattern+'</small></div></li>';
+ }).join('')+'</ul>':'<p class="hint">'+(hatched?'Noch keine Pfohlen.':'Noch keine Eier in Brut.')+'</p>';
+ const standing=R.standing(data),job=data.mission;
+ if(ranchFoal&&!data.foals.some(f=>f.id===ranchFoal))ranchFoal=0;
+ const care=R.careOf(data,ranchFoal),rank=R.levelOf(care);
+ const back=button('ranch-close','Hauptmenü',goToStartMenu);
+ let body='<h3>Brut · '+data.eggs.length+' / 6</h3>'+animals(data.eggs,false)+
+  '<h3>Pfohlen · '+data.foals.length+'</h3>'+animals(data.foals,true);
+ if(ranchFoal){
+  const available=ranchWritable&&job?.foal!==ranchFoal;
+  const career=R.careers[care.career];
+  body+='<h3>Pfohlen '+ranchFoal+' · Stufe '+rank+' / 10</h3><p>'+care.xp+' EP · '+(rank-1-care.first-care.later)+' freie Skillpunkte</p>'+
+   button('ranch-train','Trainieren · 2 Käse',()=>change(d=>R.train(d,ranchFoal)),available&&rank<10&&data.cheese>=2);
+  if(career){
+   body+='<p>'+career.name+'</p>'+['first','later'].map((skill,i)=>{
+    const cost=care[skill]+1;
+    return button('ranch-skill-'+skill,career.skills[i]+' · '+care[skill]+'/2 · '+cost+' Wein',()=>change(d=>R.learn(d,ranchFoal,skill)),
+     available&&care[skill]<2&&care.first+care.later<rank-1&&data.wine>=cost&&(i===0||rank>=6&&care.first>0));
+   }).join('');
+  }else if(rank>=3){
+   body+=Object.entries(R.careers).map(([id,career])=>button('ranch-job-'+id,career.name,
+    ()=>change(d=>R.chooseCareer(d,ranchFoal,id)),available)).join('');
+  }
+ }
+ body+='<h3>Anatolien</h3>';
+ if(job){
+  body+='<p>'+R.routes[job.route].name+(job.foal?' · Pfohlen '+job.foal:' · Pfert')+'</p>';
+  if(job.mode==='sent'){
+   body+='<p>Grundbeute · verbleibend '+clock(Math.max(0,Math.ceil((job.readyAt-Date.now())/1000)))+'</p>'+button('ranch-claim','Beute abholen',()=>{
+    const reward=R.finishMission(ranchData,job.id,true);
+    if(!reward){renderRanch('Die Ausfahrt läuft noch.');return}
+    renderRanch(saveRanch(true)?ranchReward(reward):'Der aktuelle Speicherstand wurde neu geladen.');
+   },ranchWritable);
+  }else body+=button('ranch-resume','Ausfahrt spielen',()=>startRanchFlight(job),ranchWritable)+
+   button('ranch-cancel','Ausfahrt abbrechen',()=>change(d=>R.finishMission(d,job.id,false)),ranchWritable);
+ }else{
+  body+='<p>Halte bis zum Ende durch und besiege mindestens sechs Gegner. Ausgesandte Pfohlen bringen Grundbeute.</p>'+
+   button('ranch-pfert','Pfert auswählen',()=>{ranchFoal=0;renderRanch()},ranchFoal>0)+
+   '<p>Ausgewählt · '+(ranchFoal?'Pfohlen '+ranchFoal:'Pfert')+
+   (R.perks(data,ranchFoal).provisions&&data.cheese>0?' · Proviant kostet 1 Käse':'')+'</p>'+
+   Object.entries(R.routes).map(([id,route])=>'<h4>'+route.name+'</h4>'+
+    button('ranch-play-'+id,'Selbst fliegen',()=>beginRanchMission(id,'manual'),ranchWritable)+
+    button('ranch-send-'+id,'Pfohlen aussenden',()=>beginRanchMission(id,'sent'),ranchWritable&&ranchFoal>0)).join('');
+ }
+ overlay.classList.add('ranch-overlay');
+ overlay.innerHTML='<section class="ranch-panel"><h2>Pferteranch</h2><p>Wein '+data.wine+' · Käse '+data.cheese+' · Aktive Brutzeit '+clock(data.active)+'</p>'+
+  '<p>Fame '+standing.fame+' / 100 · Berufe '+standing.jobs+' / 2 · Ausgebildet '+standing.trained+' / 3'+
+  (standing.unlocked?' · Stage 3 freigeschaltet':'')+'</p>'+
+  (message?'<p role="status">'+message+'</p>':'')+(!ranchWritable||ranchSaveFailed?'<p>Speichern gerade nicht verfügbar.</p>':'')+
+  back+body+'</section>';
+ for(const {item,hatched} of cards)PfertRanchArt.draw(document.getElementById('ranch-animal-'+item.id).getContext('2d'),item,36,28,2,hatched);
+ ranchActions.forEach(({id,action},i)=>{
+  const control=document.getElementById(id);
+  control.addEventListener('click',action);
+  control.addEventListener('focus',()=>selectRanchAction(i,false));
+ });
+ selectRanchAction(Math.min(ranchSelection,ranchActions.length-1));
+}
+function ranchReward(reward){
+ return '+'+reward.amount+(reward.resource==='wine'?' Wein':' Käse');
+}
+function beginRanchMission(route,mode){
+ const job=PfertRanch.startMission(ranchData,route,ranchFoal,mode);
+ if(!job)return;
+ if(!saveRanch(true)){renderRanch('Der aktuelle Speicherstand wurde neu geladen.');return}
+ if(mode==='manual')startRanchFlight(job);
+ else renderRanch();
+}
+function startRanchFlight(job){
+ const route=PfertRanch.routes[job.route],perks=PfertRanch.perks(ranchData,job.foal);
+ startRun('ranch',baseSkills[lastChosenSkill]);
+ ranchMission={...job,...perks,route,elapsed:0,nextEnemy:1,enemyIndex:0,
+  until:route.duration-(perks.shortcut?0:perks.shorter)};
+ if(perks.shortcut)ranchMission.gate={x:W+620,y:405,w:54,h:74};
+ levelIndex=route.theme;
+ player.immortal=false;nextBoss=Infinity;
+ if(job.packed){
+  player.weapon=1;player.effectMax=player.effects[1]=8+4*perks.provisions;
+  if(perks.feast)player.rage=15*perks.feast;
+ }
+}
+function updateRanchFlight(dt){
+ const mission=ranchMission;
+ mission.elapsed+=dt;
+ if(mission.gate){
+  const gate=mission.gate;
+  gate.x-=110*dt;
+  if(hit(player,gate)){
+   mission.until=Math.max(mission.elapsed+12,mission.until-3*mission.shortcut);
+   ring(gate.x,gate.y,'#b9ebff',45);sound('pickup');
+   mission.gate=null;
+  }else if(gate.x<-40)mission.gate=null;
+ }
+ if(mission.elapsed>=mission.until){
+  finishRanchFlight(flightStats.enemies>=6);return;
+ }
+ if(mission.elapsed>=mission.nextEnemy){
+  const i=mission.enemyIndex++;
+  const unit=enemy(mission.route.enemies[i%mission.route.enemies.length],[270,165,375,215,425][i%5]);
+  unit.fire=1.3;
+  if(i%5===4)enemy(4,325).fire=1.6;
+  if(i===4||i===10)spawnPickup(i===4?1:5,270);
+  mission.nextEnemy+=Math.max(1.25,2.75-mission.elapsed*.035);
+ }
+}
+function finishRanchFlight(won){
+ const mission=ranchMission;
+ const reward=PfertRanch.finishMission(ranchData,mission.id,won,Math.floor((flightStats.enemies-6)/3)+Number(hearts>=4));
+ const saved=reward&&saveRanch(true);
+ ranchMission=null;
+ goToStartMenu();
+ showRanch();
+ renderRanch(saved?(won?'Ausfahrt gelungen · '+ranchReward(reward):'Ausfahrt beendet.'): 'Der aktuelle Speicherstand wurde neu geladen.');
+}
 function startRun(mode,skill=baseSkills[0]){
+ if(mode==='regular')loadRanch();
+ ranchMission=null;ranchDrops=[];cameraY=0;
  starRoute=null;nextStarRoute=100;starRouteIndex=0;formation=null;arcadeFire=null;
  flightStats={enemies:0,bosses:0,bestCombo:0,slipstreams:0,deliveries:0};
  if(mode==='regular')leaveDebugTalents();
@@ -836,11 +1081,12 @@ function startRun(mode,skill=baseSkills[0]){
  blockerPatrolDelay=rand(95,120);blockerPatrolQueue=[];
  secret=false;secretTime=0;secretType=0;golden=null;goldenAppeared=false;secondAppeared=false;combo=0;comboTime=0;threat=0;arcs=[];flashes=[];notice=0;noticeText='';
  keys.clear();last=0;state='playing';overlay.classList.add('hidden');
- overlay.classList.remove('upgrade-overlay','game-over','debug-overlay','talent-overlay','pause-overlay','gear-overlay','skill-overlay');
+ overlay.classList.remove('upgrade-overlay','game-over','debug-overlay','talent-overlay','pause-overlay','gear-overlay','skill-overlay','ranch-overlay');
 }
 function cancelCharge(){keys.clear();if(player){player.charging=false;player.charge=0}}
 function pauseGame(){
  if(state!=='playing'&&state!=='transition')return;
+ saveRanch();
  pausedFrom=state;
  state='paused';
  cancelCharge();
@@ -1047,6 +1293,10 @@ function closeBaseSkills(){
  document.getElementById(state==='menu'?'start':'again')?.focus?.({preventScroll:true});
 }
 function bindHomeControls(){
+ document.getElementById('ranch')?.addEventListener('click',showRanch);
+ if(state==='menu'&&typeof PfertRanch!=='undefined'){
+  ['start','ranch','talents'].forEach((id,i)=>document.getElementById(id)?.addEventListener('focus',()=>{homeSelection=i}));
+ }
  document.getElementById('inspect-hit')?.addEventListener('click',showHitFrame);
  refreshPadHints();
  document.getElementById(state==='menu'?'start':'again')?.addEventListener('click',showBaseSkills);
@@ -1055,8 +1305,8 @@ function bindHomeControls(){
 function goToStartMenu(){
  leaveDebugTalents();
  if(typeof PfertSound!=='undefined')PfertSound.stopMusic();
- state='menu';runMode='regular';player=null;boss=null;
- overlay.classList.remove('game-over','debug-overlay','skill-overlay','hidden');
+ state='menu';runMode='regular';player=null;boss=null;homeSelection=0;cameraY=0;
+ overlay.classList.remove('game-over','debug-overlay','skill-overlay','ranch-overlay','pause-overlay','gear-overlay','hidden');
  overlay.innerHTML=startMenuMarkup;
  cancelCharge();padBlocked=true;bindHomeControls();
 }
@@ -1117,6 +1367,15 @@ function finishUnranked(){
 bindHomeControls();
 window.addEventListener('keydown',e=>{
  if(e.altKey||e.ctrlKey||e.metaKey)return;
+ const menuDirection=['ArrowDown','ArrowRight'].includes(e.code)?1:['ArrowUp','ArrowLeft'].includes(e.code)?-1:0;
+ if(state==='ranch'){
+  if(e.code==='Escape')goToStartMenu();
+  else if(menuDirection){e.preventDefault();selectRanchAction(ranchSelection+menuDirection)}
+  return;
+ }
+ if(state==='menu'&&menuDirection&&typeof PfertRanch!=='undefined'){
+  e.preventDefault();selectHome(homeSelection+menuDirection);return;
+ }
  if(state==='inspect'){if(e.code==='Escape'||e.code==='KeyL')closeHitFrame();return}
  if(state==='over'&&(e.code==='KeyL'||e.code==='Enter'&&e.target?.id==='inspect-hit')){e.preventDefault();showHitFrame();return}
  if(state==='encore')return;
@@ -1199,12 +1458,13 @@ window.addEventListener('keydown',e=>{
  if(e.code==='KeyQ'&&!e.repeat)activateRage();
  if(e.code==='KeyT'&&!e.repeat&&(state==='menu'||state==='over'))showTalents();
 
- if(e.code==='Enter'&&!e.repeat&&(state==='menu'||state==='over')&&e.target?.id!=='talents'){e.preventDefault();showBaseSkills()}
+ if(e.code==='Enter'&&!e.repeat&&(state==='menu'||state==='over')&&!['talents','ranch'].includes(e.target?.id)){e.preventDefault();showBaseSkills()}
 });
 window.addEventListener('keyup',e=>{
  keys.delete(e.code);
 });
 function checkpointRunTalents(){
+ saveRanch();
  if(player&&runTime>metaSavedAt)bankRunTalents(0,true);
 }
 window.addEventListener('pagehide',checkpointRunTalents);
@@ -1290,7 +1550,7 @@ function ring(x,y,col,size=35){if(rings.length<22)rings.push({x,y,col,size,life:
 function impact(x,y,col,n=7){particle(x,y,col,n);ring(x,y,col,20);shake=Math.max(shake,.7)}
 function dropOrb(x,y,value,speed=32.5,kind='normal',tier=1){
  if(tier>=3||kind==='boss')value*=2;
- const orb={x:clamp(x,22,W-22),y:clamp(y,85,H-22),w:16,h:16,value,speed,age:0,kind,tier};
+ const orb={x:clamp(x,22,W-22),y:flyY(x,y,18),w:16,h:16,value,speed,age:0,kind,tier};
  orbs.push(orb);return orb;
 }
 const aimedRushStart=115,aimedRushWindup=.65,aimedRushSpeed=510,aimedRushDuration=1.2;
@@ -1324,20 +1584,21 @@ function moveEnemyFlight(e,dt){
  const f=e.flight,pace=1-(e.slow||0);
  if(f.phase==='diagonal'){
   e.x-=e.speed*dt*pace;
-  e.y=clamp(e.y+94*f.direction*dt*pace,95,495);
+  e.y=flyY(e.x,e.y+94*f.direction*dt*pace,33,45);
   if(e.x<=W-170)e.flight=null;
  }else if(f.phase==='approach'){
   e.x=Math.max(650,e.x-220*dt*pace);
   if(e.x>650)return;
-  if(!rushEncounterActive()&&aimedRushHasRoom(e)){
+  if(!rushIsBlocked(f)&&aimedRushHasRoom(e)){
    f.phase='aim';f.wait=aimedRushWindup;e.aimTarget=null;
   }else f.phase='exit';
  }else if(f.phase==='aim'){
   f.wait-=dt;
   if(f.wait>1e-8)return;
-  if(rushEncounterActive()||!aimedRushHasRoom(e)){f.phase='exit';return}
+  if(rushIsBlocked(f)||!aimedRushHasRoom(e)){f.phase='exit';return}
   const dx=player.x-e.x,dy=player.y-e.y,length=Math.hypot(dx,dy);
   Object.assign(f,{phase:'dash',vx:dx/length*aimedRushSpeed,vy:dy/length*aimedRushSpeed,remaining:aimedRushDuration});
+  if(f.marker)f.lock={x:player.x,y:player.y};
  }else if(f.phase==='dash'){
   const step=Math.min(dt,f.remaining);
   e.x+=f.vx*step*pace;e.y+=f.vy*step*pace;
@@ -1346,6 +1607,62 @@ function moveEnemyFlight(e,dt){
  }else{
   e.x-=e.speed*dt*pace;
  }
+}
+let nextBazaarChallenge='crate';
+function armBazaarChallenge(unit){
+ if(runMode!=='regular'||player.bazaarChallenge)return;
+ const kind=nextBazaarChallenge;
+ nextBazaarChallenge=kind==='crate'?'roof':'crate';
+ const marker={kind,x:388,y:kind==='crate'?375:166};
+ unit.y=marker.y;
+ unit.flight={phase:'approach',marker};
+ player.bazaarChallenge={unit,marker,spent:false};
+}
+function rushIsBlocked(f){
+ return f.marker?!!(boss||formation||arcadeFire||starRoute||golden||secret):rushEncounterActive();
+}
+function updateBazaarChallenge(e,oldX,oldY,contact){
+ const challenge=player.bazaarChallenge,f=e.flight;
+ if(!f?.marker||challenge?.unit!==e||challenge.spent)return;
+ const marker=f.marker;
+ if(contact)f.contacted=true;
+ if(!f.lock||f.contacted)return;
+ if(marker.kind==='crate'&&oldX>=marker.x&&e.x<marker.x){
+  const fraction=(oldX-marker.x)/(oldX-e.x);
+  const y=oldY+(e.y-oldY)*fraction;
+  if(Math.abs(y-marker.y)<=30){
+   // Let the whole dash pass before granting the shield.
+   f.qualified=true;
+  }
+ }
+ if(marker.kind==='roof'&&e.x<f.lock.x-36&&Math.abs(f.lock.y-marker.y)<48&&
+  Math.abs(player.y-f.lock.y)>=52&&f.lock.x<=marker.x+80)f.qualified=true;
+ if(!f.qualified||f.phase==='dash'&&!e.exited)return;
+ challenge.spent=true;
+ const edge=flightEdges(marker.x);
+ pickups.push({i:'shield',x:marker.x,y:clamp(marker.y,edge.top+30,edge.bottom-30),w:36,h:36,age:0});
+ ring(marker.x,marker.y,'#b9ebff',48);particle(marker.x,marker.y,'#f3cf8a',20);
+ sound('block',{x:marker.x});
+}
+function drawBazaarChallenge(){
+ const challenge=player?.bazaarChallenge;
+ if(!challenge||challenge.spent||challenge.unit.hp<=0||challenge.unit.exited||challenge.unit.flight?.phase==='exit')return;
+ const {x,y,kind}=challenge.marker;
+ c.save();c.translate(x,y);
+ c.fillStyle='#282336';c.strokeStyle='#efbc7f';c.lineWidth=2;
+ if(kind==='crate'){
+  c.fillRect(-19,-17,38,34);c.strokeRect(-19,-17,38,34);
+  c.fillStyle='#a9634a';c.fillRect(-16,-13,32,7);c.fillRect(-16,5,32,8);
+  c.beginPath();c.moveTo(3,-16);c.lineTo(-5,-5);c.lineTo(4,1);c.lineTo(-1,16);c.stroke();
+ }else{
+  c.beginPath();c.moveTo(-37,16);c.lineTo(0,-22);c.lineTo(37,16);c.closePath();c.fill();c.stroke();
+  c.fillStyle='#7baeb8';c.fillRect(-22,13,44,4);
+ }
+ const f=challenge.unit.flight;
+ if(f.phase==='aim'){
+  c.fillStyle='#ffda9b';c.fillRect(-25,-25,50*clamp(f.wait/aimedRushWindup,0,1),3);
+ }
+ c.restore();
 }
 function sweptEnemyContact(e,oldX,oldY,playerX,playerY){
  // Use relative motion to catch a crossing even if both boxes miss at frame end.
@@ -1363,7 +1680,8 @@ function sweptEnemyContact(e,oldX,oldY,playerX,playerY){
  return true;
 }
 function enemyFlightOutside(e){
- return !!e.flight&&(e.y+e.h/2<62||e.y-e.h/2>H||
+ const edge=flightEdges(e.x);
+ return !!e.flight&&(e.y+e.h/2<Math.max(edge.top,62+cameraY)||e.y-e.h/2>Math.min(edge.bottom,H+cameraY)||
   (e.flight.phase==='dash'||e.flight.phase==='exit')&&e.x+e.w/2<0);
 }
 const enemyRushStart=1.1,enemyRushEnd=enemyRushStart+.45*1.4;
@@ -1379,6 +1697,7 @@ function enemySpeed(e,dt=0){
  return ((paused?0:e.speed)+charge)*(1-(e.slow||0));
 }
 function death(e){
+ maybeDropEgg(e);
  flightStats.enemies++;
  if(e.chain){
   if(!e.leader){
@@ -1502,7 +1821,7 @@ function launchOrbitRocket(){
  let target=null,nearest=200;
  for(const candidate of enemies.concat(boss?.parts||[])){
   const aim=rocketAim(candidate);
-  if(!aim||aim.x<0||aim.x>W||aim.y<62||aim.y>H)continue;
+  if(!aimVisible(aim))continue;
   const distance=Math.hypot(aim.x-player.x,aim.y-player.y);
   if(distance<=nearest){target=candidate;nearest=distance}
  }
@@ -1530,7 +1849,7 @@ function collectFieldPowerup(p){
 function sweeperTargets(){
  return enemies.concat(boss?.parts||[]).flatMap(target=>{
   const aim=rocketAim(target);
-  return aim&&aim.x>=0&&aim.x<=W&&aim.y>=62&&aim.y<=H?[{target,x:aim.x,y:aim.y}]:[];
+  return aimVisible(aim)?[{target,x:aim.x,y:aim.y}]:[];
  });
 }
 function aimSweeper(point){
@@ -1550,12 +1869,12 @@ canvas.addEventListener?.('pointerdown',event=>{
  if(state==='inspect'){closeHitFrame();return}
  if(state!=='playing'||!player.fieldPower.beamTime||event.button!==0)return;
  const bounds=canvas.getBoundingClientRect();
- aimSweeper({x:(event.clientX-bounds.left)*W/bounds.width,y:(event.clientY-bounds.top)*H/bounds.height});
+ aimSweeper({x:(event.clientX-bounds.left)*W/bounds.width,y:cameraY+(event.clientY-bounds.top)*H/bounds.height});
 });
 function sweeperRay(lock=false){
  const power=player.fieldPower,x=player.x+27,y=player.y-2;
  let aim=(power.beamTarget?.aim||enemies.includes(power.beamTarget))?rocketAim(power.beamTarget):null;
- if(!aim||aim.x<0||aim.x>W||aim.y<62||aim.y>H){
+ if(!aimVisible(aim)){
   const closest=sweeperTargets().sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];
   if(lock)power.beamTarget=closest?.target||null;
   aim=closest;
@@ -1939,7 +2258,9 @@ function spawnBazaarWave(previousTime){
    const at=bazaarStart+offset;
    if(at>t)break;
    if(previousTime<at){
-    enemy(type,y).bazaarWave=wave;
+    const unit=enemy(type,y);
+    unit.bazaarWave=wave;
+    if(i===3&&offset===49)armBazaarChallenge(unit);
     wave.spawned++;
    }
   }
@@ -2171,7 +2492,7 @@ function updateStarRoute(dt){
 function spawnRegularEnemy(){
  const unlocked=secret?4:Math.min(9,Math.floor(t/32));
  const type=spawnIndex%(unlocked+1);
- const y=regularEntryLanes[spawnIndex%regularEntryLanes.length];
+ const y=flyY(W,regularEntryLanes[spawnIndex%regularEntryLanes.length]+cameraY*.55,38);
  if(!secret&&t>=nextRareEnemy)spawnRareEnemy(y);
  else if((secret||t>=100)&&spawnIndex%7===0){
   const kind=secret?1:Math.floor(spawnIndex/7)%3;
@@ -2180,7 +2501,7 @@ function spawnRegularEnemy(){
   unit.fire=1.75;
  }else{
   const unit=enemy(type,y);
-  if(!secret)assignEnemyFlight(unit);
+  if(!secret){unit.regularSpawn=true;assignEnemyFlight(unit)}
  }
  spawnIndex++;
  spawn+=1;
@@ -2437,7 +2758,7 @@ function moveHostileShot(shot,dt){
   }
  }
  if(shot.bounces>0){
-  const top=62+shot.h/2,bottom=H-shot.h/2;
+  const edge=flightEdges(shot.x),top=edge.top+shot.h/2,bottom=edge.bottom-shot.h/2;
   if(fanBall?((shot.y<=top&&shot.vy<0)||(shot.y>=bottom&&shot.vy>0)):(shot.y<top||shot.y>bottom)){
    const edge=shot.y<=top?top:bottom;
    shot.y=edge*2-shot.y;shot.vy=-shot.vy;shot.bounces--;
@@ -2447,7 +2768,7 @@ function moveHostileShot(shot,dt){
 }
 function burstHostileShot(shot){
  shot.life=0;
- if(shot.x<0||shot.x>W||shot.y<62||shot.y>H)return;
+ if(!aimVisible(shot))return;
  for(let i=0;i<shot.burstCount;i++){
   const angle=shot.kind==='mine'?i*2*Math.PI/shot.burstCount:(i-(shot.burstCount-1)/2)*.23;
   projectile(shot.x,shot.y,shot.direction*Math.cos(angle)*135,Math.sin(angle)*135,'',8,{kind:'needle',fromBoss:shot.fromBoss});
@@ -2589,6 +2910,8 @@ function closeHitFrame(){
 }
 function end(died=true,victory=false){
  if(victory?state!=='encore':died?state!=='playing':state!=='paused'||pauseView!=='confirmEnd')return;
+ saveRanch();
+ if(runMode==='ranch'){finishRanchFlight(false);return}
  pausedFrom=null;
  clearRunGear();
  if(typeof PfertSound!=='undefined')PfertSound.stopMusic();
@@ -2703,7 +3026,7 @@ function updateBeam(beam,dt){
  beam.life-=dt;beam.tick-=dt;
  beam.seekOffset=beam.seekOffset||0;
  if(beam.seekRank){
-  const target=enemies.find(e=>e.hp>0&&e.x>beam.x&&Math.abs(e.y-baseY)<300)||bossAimPoint(beam.x,baseY+beam.seekOffset);
+  const target=enemies.find(e=>e.hp>0&&aimVisible(e)&&e.x>beam.x&&Math.abs(e.y-baseY)<300)||bossAimPoint(beam.x,baseY+beam.seekOffset);
   if(target)beam.seekOffset+=(target.y-baseY-beam.seekOffset)*Math.min(1,dt*cardValues.seekShot(beam.seekRank,true));
  }
  const snakeAge=beam.pulse?nextAge:age;
@@ -3100,6 +3423,8 @@ function updateGameplay(dt){
  const targetThreat=encounterThreat(t,upgrades,activeWeapon()>=0);
  threat+=(targetThreat-threat)*Math.min(1,dt*.25);
  const previousRunTime=runTime;runTime+=dt;
+ updateRanchClock(dt);
+ if(ranchMission){updateRanchFlight(dt);if(state!=='playing')return}
  if(player.contract===1&&runTime>=120)settleContract(true);
  if(gearDrops.length){
   for(const drop of gearDrops)if(!drop.returning)drop.life-=dt;
@@ -3111,7 +3436,7 @@ function updateGameplay(dt){
  const previousTime=t;
  if(secret)secretTime+=dt;else t+=dt;
  notice=Math.max(0,notice-dt);flash=Math.max(0,flash-dt);shake=Math.max(0,shake-dt*18);
- const nextLevel=Math.floor(t/districtDuration)%levels.length;if(!secret&&nextLevel!==levelIndex){levelIndex=nextLevel;notice=4;noticeText=levels[levelIndex]}
+ const nextLevel=Math.floor(t/districtDuration)%levels.length;if(!secret&&!ranchMission&&nextLevel!==levelIndex){levelIndex=nextLevel;notice=4;noticeText=levels[levelIndex]}
  player.metaQ10Speed=Math.max(0,(player.metaQ10Speed||0)-dt);player.metaRevenge=Math.max(0,(player.metaRevenge||0)-dt);player.metaBottleSpeed=Math.max(0,(player.metaBottleSpeed||0)-dt);player.guardFlash=Math.max(0,player.guardFlash-dt);player.metaAfterSpecial=Math.max(0,(player.metaAfterSpecial||0)-dt);player.metaGuardCooldown=Math.max(0,(player.metaGuardCooldown||0)-dt);player.metaGrazeSpeed=Math.max(0,(player.metaGrazeSpeed||0)-dt);player.metaHitSpeed=Math.max(0,(player.metaHitSpeed||0)-dt);player.metaGrazeInvCooldown=Math.max(0,(player.metaGrazeInvCooldown||0)-dt);const previousRage=player.overdrive;player.overdrive=Math.max(0,player.overdrive-dt);player.metaRageLock=Math.max(0,(player.metaRageLock||0)-dt);if(previousRage>0&&player.overdrive===0)player.metaAfterglow=3*(Number(owns('K2-16'))+Number(owns('K2-22')));else player.metaAfterglow=Math.max(0,player.metaAfterglow-dt);player.inv=Math.max(0,player.inv-dt);player.podCooldown=Math.max(0,player.podCooldown-dt);player.muzzle=Math.max(0,player.muzzle-dt);
  if(player.overdrive>0&&owns('K1-20')){player.metaLightning=(player.metaLightning||0)-dt;if(player.metaLightning<=0){player.metaLightning+=1;const targets=enemies.filter(e=>e.hp>0).sort((a,b)=>Math.hypot(a.x-player.x,a.y-player.y)-Math.hypot(b.x-player.x,b.y-player.y)).slice(0,owns('K1-23')?2:1);for(const e of targets){arcs.push({x:player.x,y:player.y,tx:e.x,ty:e.y,life:.16,maxLife:.16});damageEnemy(e,damage(1.2),e.x,e.y)}}}
  player.verticalWine=Math.max(0,(player.verticalWine||0)-dt);
@@ -3128,20 +3453,21 @@ function updateGameplay(dt){
  const len=Math.max(1,Math.hypot(dx,dy)),speed=(activeWeapon()===4?300:220)*1.15*1.05*1.15*(1+cardValues.agility(upgrades.agility))*(owns('S2')?1.06:1)*(owns('B2-23')?.9:1)*(owns('V2-23')?.88:1)*(player.metaBossSpeed>0?1.30:1)*(1+v1+(owns('Q1')?.09:0)+(player.metaQ10Speed>0&&owns('Q10')?.24:0))*(player.metaBottleSpeed>0?1.30:1);
  player.bank=(player.bank||0)+(dy/len-(player.bank||0))*Math.min(1,dt*9);
  const gearSpeed=1+gearBonus('speed')+gearBonus(player.overdrive>0?'rageSpeed':'calmSpeed')+(hearts<=2?gearBonus('lowSpeed'):0);
- const travel=speed*gearSpeed*dt/len;
+ const travel=speed*gearSpeed*(1+(ranchMission?.speed||0))*dt/len;
  const playerX=player.x,playerY=player.y;
  player.x=clamp(player.x+dx*travel,30,W-32);
- player.y=clamp(player.y+dy*travel,90,H-34);
+ player.y+=dy*travel;
+ keepPilotInFlight(dt);
  const power=player.fieldPower;
  const clearing=power.beamTime>0?sweeperRay(true):null;
  power.launchCooldown=Math.max(0,power.launchCooldown-dt);
  updateAutoFire(dt);
  updateOrbiters(dt);
- if(!secret&&!golden&&!goldenAppeared&&t>=420&&!boss&&t<nextBoss){goldenAppeared=true;golden={x:1000,y:clamp(player.y,110,460),w:64,h:38,age:0,kind:1};notice=4;noticeText='GOLDENE SUCUK! SCHIESS SIE AB!'}
- if(!secret&&!golden&&!secondAppeared&&t>=840&&!boss&&t<nextBoss){secondAppeared=true;golden={x:1000,y:clamp(player.y,110,460),w:44,h:50,age:0,kind:2};notice=4;noticeText='GRUBENLAMPE! SCHIESS SIE AB!'}
- if(golden){golden.x-=80*dt;golden.age+=dt;golden.y=clamp(golden.y+Math.sin(golden.age*3)*20*dt,90,490);if(golden.x< -60)golden=null}
+ if(!secret&&!golden&&!goldenAppeared&&t>=420&&!boss&&t<nextBoss){goldenAppeared=true;golden={x:1000,y:flyY(W,player.y,34,48),w:64,h:38,age:0,kind:1};notice=4;noticeText='GOLDENE SUCUK! SCHIESS SIE AB!'}
+ if(!secret&&!golden&&!secondAppeared&&t>=840&&!boss&&t<nextBoss){secondAppeared=true;golden={x:1000,y:flyY(W,player.y,34,48),w:44,h:50,age:0,kind:2};notice=4;noticeText='GRUBENLAMPE! SCHIESS SIE AB!'}
+ if(golden){golden.x-=80*dt;golden.age+=dt;golden.y=flyY(golden.x,golden.y+Math.sin(golden.age*3)*20*dt,34,45);if(golden.x< -60)golden=null}
  if(!secret&&!boss&&t>=nextBoss)startBoss(nextBoss===bazaarBossTime);if(secret&&!boss&&secretTime>=(secretType===2?60:45))startRuhrBoss();
- if(!boss){
+ if(!boss&&!ranchMission){
   if(!secret&&t<introDuration)spawnIntroWave(previousTime);
   else if(!secret&&bossCount===0&&t>=bazaarStart&&t<bazaarBossTime)spawnBazaarWave(previousTime);
   else if(!secret&&bossCount===2&&t>=laterWaveStart&&t<laterWaveEnd)spawnLaterMainWaves(previousTime);
@@ -3155,12 +3481,12 @@ function updateGameplay(dt){
    spawnBlockerPatrol(dt);
   }
  }
- updatePickupSpawns(dt);
- updateFieldPowerupSpawns(dt);
- updateFormation(previousTime);
- updateArcadeFire(previousTime);
- if(state!=='playing')return;
- updateStarRoute(dt);
+ if(!ranchMission){
+  updatePickupSpawns(dt);updateFieldPowerupSpawns(dt);updateFormation(previousTime);updateArcadeFire(previousTime);
+  if(state!=='playing')return;
+  updateStarRoute(dt);
+ }
+ if(arenaFlight()&&cameraY!==0)keepPilotInFlight(0);
  for(let i=0,count=bullets.length;i<count;i++){
   const b=bullets[i];
   const previousX=b.x,previousY=b.y;
@@ -3179,7 +3505,7 @@ function updateGameplay(dt){
    let target=null,nearest=Infinity;
    for(const e of enemies){
     const dx=e.x-b.x;
-    if(e.hp<=0||dx*direction<=0||e.x-e.w/2>=W||e.x+e.w/2<=0||e===b.returnContact||b.hit.has(e))continue;
+    if(e.hp<=0||!onPlayfield(e)||dx*direction<=0||e.x-e.w/2>=W||e.x+e.w/2<=0||e===b.returnContact||b.hit.has(e))continue;
     const dy=e.y-b.y,distance=dx*dx+dy*dy;
     if(distance<nearest){nearest=distance;target=e}
    }
@@ -3195,7 +3521,12 @@ function updateGameplay(dt){
    const phase=b.age*8,start=b.age-dt;
    b.y+=(b.phoenix||orbiting?Math.sin(phase):Math.sin(phase)-Math.sin(start*8))*cardValues.snakeShot(b.snakeRank);
   }
-  if(!orbiting&&(b.y<80||b.y>510)&&b.bounces>0){b.y=clamp(b.y,80,510);b.vy=-b.vy;b.bounces--;if(b.crust)bounceCrustFragment(b)}
+  if(!orbiting&&b.bounces>0){
+   // The traditional lane remains the rebound surface across the open arena.
+   const edge=flightEdges(b.x),top=Math.min(80,edge.top+18),bottom=Math.max(510,edge.bottom-30);
+   const wallTop=Math.max(top,edge.top+5),wallBottom=Math.min(bottom,edge.bottom-5);
+   if(b.y<wallTop||b.y>wallBottom){b.y=clamp(b.y,wallTop,wallBottom);b.vy=-b.vy;b.bounces--;if(b.crust)bounceCrustFragment(b)}
+  }
   if(b.returning&&b.returnContact){
    const target=b.returnContact;
    if(!(target.aim?boss&&partHit(b,boss,target):hit(b,target)))b.returnContact=null;
@@ -3207,6 +3538,10 @@ function updateGameplay(dt){
   const s=shots[i];
   recordProjectileTrail(s,dt,.035,4);
   moveHostileShot(s,dt);s.life-=dt;
+  if(!arenaFlight()){
+   const edge=flightEdges(s.x);
+   if(s.y+s.h/2<edge.top||s.y-s.h/2>edge.bottom)s.life=0;
+  }
   if(s.life>0&&clearing&&sweeperClears(clearing,s)){s.life=0;particle(s.x,s.y,fieldPowerups.sweeper.color,3)}
   if(s.life>0&&s.burstAt&&s.age>=s.burstAt)burstHostileShot(s);
  }
@@ -3220,7 +3555,7 @@ function updateGameplay(dt){
    const progress=clamp(orb.age/contractOrbBurstTime,0,1);
    const radius=46*Math.sin(progress*Math.PI);
    orb.x=clamp(player.x+Math.cos(orb.contractAngle)*radius,22,W-22);
-   orb.y=clamp(player.y+Math.sin(orb.contractAngle)*radius,85,H-22);
+   orb.y=flyY(orb.x,player.y+Math.sin(orb.contractAngle)*radius,18);
    continue;
   }
   if(orb.starBurst){
@@ -3262,11 +3597,11 @@ function updateGameplay(dt){
    }else{
     const wave=[0,30,45,0,55,20,0,0,42,12][e.i];
     const verticalSpeed=e.entryDrift??Math.cos(e.age*(e.i===4?6:2)+e.phase)*wave;
-    e.y=clamp(e.y+verticalSpeed*(1-(e.slow||0))*dt,95,495);
+    e.y=e.formation?clamp(e.y,95,495):flyY(e.x,e.y+verticalSpeed*(1-(e.slow||0))*dt,Math.max(24,e.h/2+3));
    }
   }
   const aimingOrDashing=attackPhase==='aim'||attackPhase==='dash'||e.flight?.phase==='aim';
-  if(!aimingOrDashing&&!e.exited&&!e.patrol&&e.x-e.w/2<W&&e.x+e.w/2>0){
+  if(!aimingOrDashing&&!e.exited&&!e.patrol&&onPlayfield(e)&&aimVisible({x:clamp(e.x,0,W),y:e.y})){
    const fireRate=e.formation||e.machine||e.rareEnemy||e.rear||e.blocker?1:.7;
    e.fire-=dt*(1-(e.slow||0)*.4)*fireRate;
    if(e.fire<=.55*fireRate&&!e.aimTarget)e.aimTarget={x:player.x,y:player.y};
@@ -3280,7 +3615,9 @@ function updateGameplay(dt){
    e.salvage=Math.hypot(player.x-e.x,player.y-e.y)<78?(e.salvage||0)+dt:0;
    if(e.salvage>=2){e.salvaged=true;player.scrap=true;notice=2;noticeText='BAUTEIL · NÄCHSTE PATRONE +50 %'}
   }
-  if(hit(player,e,8)||attackPhase==='dash'&&sweptEnemyContact(e,oldX,oldY,playerX,playerY)){
+  const contact=hit(player,e,8)||attackPhase==='dash'&&sweptEnemyContact(e,oldX,oldY,playerX,playerY);
+  if(attackPhase==='dash')updateBazaarChallenge(e,oldX,oldY,contact);
+  if(contact){
    hurt('contact',e.x,e.y);
    if(state!=='playing')return;
   }
@@ -3338,6 +3675,7 @@ function updateGameplay(dt){
  if(power.shieldTime===0)power.shield=0;
  power.beamTime=Math.max(0,power.beamTime-dt);
  if(state!=='playing')return;
+ if(ranchDrops.length)moveEggDrops(dt);
  for(const orb of orbs)if((orb.contractAngle===undefined||orb.age>=contractOrbBurstTime)&&(!orb.starBurst||orb.age>=starOrbFlightTime+starOrbPickupDelay)&&hit(player,orb)){const elite=orb.kind==='elite',bossOrb=orb.kind==='boss';const bonus=.03*(metaCount('B1',[5,10,11,12,14,15,17,18,19])+2*Number(owns('B1-21')))+(owns('B1-16')&&elite?.30:0)+(owns('B1-23')?.60:0)+(owns('Q5')&&player.overdrive>0?.15:0)+(elite?.03*metaCount('B3',[1,2,3,4,6,7,8,9]):0)+(bossOrb?.03*(metaCount('B3',[11,12,14,15,17,18,19])+2*Number(owns('B3-21'))):0)+(bossOrb&&owns('B3-13')?.45:0)+(owns('B3-23')?(elite||bossOrb?.90:-.10):0);xp+=orb.value*(1+bonus)*1.25*orbXpMultiplier*gearFactor('orbXp');orb.collected=true;player.metaOrbs=(player.metaOrbs||0)+1;const wave=(owns('B1-20')&&player.metaOrbs%25===0)||(bossOrb&&owns('B3-22'));if(wave){const radius=112.5+(owns('B1-22')?75:0),amount=damage(3+(owns('B1-22')?1.5:0));ring(player.x,player.y,'#80faff',radius);for(const e of enemies)if(e.hp>0&&Math.hypot(e.x-player.x,e.y-player.y)<radius)damageEnemy(e,amount,e.x,e.y)}}
  orbs=orbs.filter(orb=>!orb.collected&&orb.x+orb.w/2>=0);if(xp>=xpNeeded){offerCards();return}
  for(const p of pickups)if(!p.dead&&(hit(player,p)||p.forkJuice&&starRoute?.fork&&Math.abs(p.x-player.x)<25&&player.y>=110&&player.y<=250)){
@@ -3354,8 +3692,8 @@ function updateGameplay(dt){
  for(const r of rings)r.life-=dt;for(const a of arcs)a.life-=dt;for(const f of flashes)f.life-=dt;
  for(const effect of elementalBursts)effect.life-=dt;
  elementalBursts=elementalBursts.filter(effect=>effect.life>0);
- enemies=enemies.filter(e=>e.hp>0&&!e.exited&&(e.patrol||e.x>-100&&(!e.rear||e.x-e.w/2<W)));bullets=bullets.filter(b=>!b.dead&&b.life>0&&b.x<W+60&&b.x>-60&&b.y>-50&&b.y<H+50);
- shots=shots.filter(s=>s.life>0&&s.x>-30&&s.x<W+30&&s.y>-30&&s.y<H+30);pickups=pickups.filter(p=>!p.dead&&p.x>-30);
+ enemies=enemies.filter(e=>e.hp>0&&!e.exited&&(e.patrol||e.x>-100&&(!e.rear||e.x-e.w/2<W)));bullets=bullets.filter(b=>!b.dead&&b.life>0&&b.x<W+60&&b.x>-60&&b.y>-168&&b.y<708);
+ shots=shots.filter(s=>s.life>0&&s.x>-30&&s.x<W+30&&s.y>-148&&s.y<688);pickups=pickups.filter(p=>!p.dead&&p.x>-30);
  particles=particles.filter(p=>p.life>0);deaths=deaths.filter(d=>d.life>0);rings=rings.filter(r=>r.life>0);beams=beams.filter(b=>b.life>0);arcs=arcs.filter(a=>a.life>0);flashes=flashes.filter(f=>f.life>0).slice(-28);
  collectGear();
 }
@@ -3526,6 +3864,7 @@ function render(still=false){
  if(!still&&shake>0&&!reducedMotion?.matches)c.translate(Math.sin(now*83)*shake,Math.cos(now*77)*shake*.5);
  const arrival=!secret&&t>=districtDuration&&!reducedMotion?.matches?Math.min(1,(t%districtDuration)/.8):1;
  PfertArt.background(c,levelIndex,now,secret?secretType:0,arrival);
+ c.translate(0,-cameraY);
  if(boss?.i===0&&boss.encounter){c.fillStyle='#151b2d35';c.fillRect(0,62,W,H-62)}
  if(starRoute?.fork){
   c.fillStyle='rgba(150,220,198,.13)';c.fillRect(0,110,W,140);c.fillRect(0,349,W,89);
@@ -3537,6 +3876,7 @@ function render(still=false){
  }
  if(player&&player.metaBombs)for(const b of player.metaBombs){c.fillStyle='#ffd58b';c.beginPath();c.arc(b.x,b.y,6,0,Math.PI*2);c.fill()}
  for(const orb of orbs)PfertArt.experienceOrb(c,orb);
+ for(const egg of ranchDrops)PfertRanchArt.draw(c,egg,egg.x,egg.y,2);
  if(golden)PfertArt.golden(c,golden);
  const sceneLights=[];
  for(let i=Math.max(0,flashes.length-4);i<flashes.length;i++){
@@ -3551,6 +3891,7 @@ function render(still=false){
   sceneLights.push({x:b.x,y:b.y,strength:.6,color:warm?'#ffba80':'#9edbff'});
   count++;
  }
+ drawBazaarChallenge();
  for(const e of enemies)drawEscortBand(e);
  for(const e of enemies){
   let strength=0,color;
@@ -3592,6 +3933,7 @@ function render(still=false){
  for(const e of enemies)drawEnemyMarks(e);
  drawFormationWarning();
  if(boss){drawBossMarks(boss);PfertArt.bossStrikeWarning(c,boss)}
+ if(ranchMission?.gate)PfertArt.starGate(c,ranchMission.gate,0,true,runTime,0);
  if(starRoute&&!starRoute.upper)for(let i=starRoute.index;i<starRoute.gates.length;i++){
   const gate=starRoute.gates[i];
   if(gate.x<=W+28){
@@ -3611,6 +3953,7 @@ function render(still=false){
  if(player&&state==='playing'&&owns('V2-13')){const angle=runTime*2; c.fillStyle=player.metaGuardCooldown>0?'#71888b':'#fff0aa';c.beginPath();c.arc(player.x+Math.cos(angle)*45,player.y+Math.sin(angle)*32,6,0,Math.PI*2);c.fill()}
  if(player)drawFieldPowerEffects();
  for(const s of shots)if(s.life>0)PfertArt.hostile(c,s);
+ drawTerrain();
  if(player)PfertArt.hitCue(c,player,runTime);
  c.restore();
  if(player&&(state==='playing'||state==='upgrade'||state==='transition'||state==='paused')){
@@ -3618,6 +3961,11 @@ function render(still=false){
   const weapon=activeWeapon();
   PfertArt.hud(c,{hearts,score,t,runTime,secret,secretType,secretTime,player,boss,arcadeFire,weapon,cartridges,wine:wineStatus(weapon),weaponNames,level,xp,xpNeeded,upgrades,build:collectedCards(),combo,comboRemaining:comboTime/comboWindow,threat,maxHearts:maxHearts(),talentPoints:metaTimePoints+metaBosses});
  }
+}
+function selectHome(index){
+ const choices=['start','ranch','talents'];
+ homeSelection=(index+choices.length)%choices.length;
+ document.getElementById(choices[homeSelection])?.focus?.();
 }
 function pollGamepad(now=Date.now()){
  const pads=typeof navigator!=='undefined'&&navigator.getGamepads?navigator.getGamepads():[];const pad=Array.from(pads||[]).find(p=>p&&p.mapping==='standard');
@@ -3661,6 +4009,12 @@ function pollGamepad(now=Date.now()){
  }
  if(state==='transition'){padMove={x:0,y:0};padPrev={a,confirm,target,left,right,up,down,rage,menu};return}
   if(state==='inspect'){if(rage&&!padPrev.rage)closeHitFrame()}
+ else if(state==='ranch'){
+  const dir=Number(right&&!padPrev.right||down&&!padPrev.down)-Number(left&&!padPrev.left||up&&!padPrev.up);
+  if(dir)selectRanchAction(ranchSelection+dir);
+  if(a&&!padPrev.a)ranchActions[ranchSelection]?.action();
+  else if(rage&&!padPrev.rage)goToStartMenu();
+ }
  else if(state==='over'&&target&&!padPrev.target){showHitFrame()}
  else if(state==='encore'){
   if(a&&!padPrev.a)end(false,true);
@@ -3673,7 +4027,16 @@ function pollGamepad(now=Date.now()){
   if(down&&!padPrev.down)selectBaseSkill(skillSelection+2);
   if(a&&!padPrev.a)chooseBaseSkill(skillSelection);
   else if(rage&&!padPrev.rage||menu&&!padPrev.menu)closeBaseSkills();
- }else if(state==='menu'||state==='over'){if(rage&&!padPrev.rage&&metaAvailable){showTalents();padBlocked=true}else if(a&&!padPrev.a)showBaseSkills()}else if(state==='playing'){
+ }else if(state==='menu'||state==='over'){
+  const dir=Number(right&&!padPrev.right||down&&!padPrev.down)-Number(left&&!padPrev.left||up&&!padPrev.up);
+  if(dir&&state==='menu'&&typeof PfertRanch!=='undefined')selectHome(homeSelection+dir);
+  if(rage&&!padPrev.rage&&metaAvailable){showTalents();padBlocked=true}
+  else if(a&&!padPrev.a){
+   if(state!=='menu'||!homeSelection)showBaseSkills();
+   else if(homeSelection===1)showRanch();
+   else showTalents();
+  }
+ }else if(state==='playing'){
   if(a&&!padPrev.a)fireSpecial();
   if(rage&&!padPrev.rage)activateRage();
   if(target&&!padPrev.target){lastFlightInput='gamepad';aimSweeper()}
@@ -3701,6 +4064,7 @@ function frame(now){
 requestAnimationFrame(frame);
  function snapshot(){const image=document.createElement('canvas');image.width=W;image.height=H;image.getContext('2d').drawImage(canvas,0,0);return image}
  function beginTransition(direction){
+  saveRanch();
   starRoute=null;formation=null;arcadeFire=null;
   render();const image=snapshot();cancelCharge();padBlocked=true;padMove={x:0,y:0};
   transition={direction,elapsed:0,image,switched:false};state='transition';sound('transition');throw transitionInterrupt;
@@ -3709,6 +4073,7 @@ requestAnimationFrame(frame);
   transition.elapsed=Math.min(3,transition.elapsed+dt);
   if(!transition.switched&&transition.elapsed>=1.5){
    transition.switched=true;elementalBursts=[];if(transition.direction==='enter')enterRuhr();else leaveRuhr();
+   cameraY=0;keepPilotInFlight(0);
    render();transition.image=snapshot();
   }
   if(transition.elapsed>=3){transition=null;state='playing';keys.clear();padBlocked=true}
