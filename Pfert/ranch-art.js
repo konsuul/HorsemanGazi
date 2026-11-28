@@ -1,52 +1,88 @@
-/* Original pixel sprites for the ranch and in-flight egg pickups. */
+/* Ranch sprites share the flight artwork's upper-left light and cool contact shadows. */
 const PfertRanchArt=(()=>{
- const ink='#211a32',leather='#654043',trim=['#efd7a1','#bdede5','#e7b4f2','#ffe28c'];
- const egg=[
-  '.......####.......','......#llll#......','.....#lssssq#.....','....#lssssssq#....',
-  '...#lssssssssq#...','...#lssssssssq#...','..#lssssssssssq#..','..#sssssssssssq#..',
-  '.#lssssssssssssq#.','.#lssssssssssssq#.','.#ssssssssssssqq#.','.#ssssssssssssqq#.',
-  '.#qssssssssssqqq#.','..#qqsssssssqqq#..','...#qqqqqqqqqq#...','....##########....'
+ const ink='#222336',contact='#262438',mane='#64414c',maneLight='#a97261';
+ const shells=[
+  {left:[8,6,5,4,3,2,2,1,1,1,1,1,2,2,3,4,6,8],right:[10,12,13,14,15,16,16,17,17,17,17,17,16,16,15,14,12,10]},
+  {left:[6,5,4,3,2,2,1,1,0,0,0,1,1,2,2,3,5,7],right:[11,12,13,14,15,15,16,16,17,17,17,16,16,15,15,14,12,10]},
+  {left:[8,6,4,3,3,2,1,0,0,0,0,0,1,1,2,3,5,7],right:[10,12,14,14,15,15,16,17,17,17,17,17,16,16,15,14,12,10]},
+  {left:[7,7,5,4,3,2,1,1,0,0,0,1,1,2,3,4,6,7],right:[11,11,13,14,15,16,16,17,17,17,17,17,16,15,15,14,12,11]}
  ];
  const foal=[
-  '........................','......##................','.....#ll#...............','..##.#ls#...............',
-  '.#ll##ssw#..............','.#ssssssww#.............','.#lkslssww#.......#####.','.#llllssww#.....##wwww#.',
-  '#llllsssww######ssssww#.','#lqqllsswwwlsssssssww#..','.####qsswwlsssssssss#...',
-  '....#qssslssssssssss#...','....#qssssssssssssss#...','.....#qqssssssssssqq#...',
-  '.....##qqqqqqqqqqq#.....','......#q###...##q##.....','......#q#.......#q#.....',
-  '.....#ww#.......#ww#....','.....####.......####....'
+  '.......##.....................',
+  '......#ll#....................',
+  '..##..#lm#....................',
+  '.#ll###mmw#...................',
+  '.#lmmssmmwv#..................',
+  '.#lssksmmwwv#.............###.',
+  '.#lmmssmmqww#...........##vv#.',
+  '#llmmsssmqqww#........##vwvw#.',
+  '#lmdmsssmqqww##.######mvwvww#.',
+  '.##dqqsmmqqwww##lmmmmssmwvw#..',
+  '...##qssmlqwwvlmmmmmmmmssww#..',
+  '.....#qsmmlwvmmssmmssmmsmm#...',
+  '.....#qsmmlmmssssssmssmmms#...',
+  '......#qmmmmssssssssssmmqq#...',
+  '......#qqmmsssssssssmmqqqd#...',
+  '......##dqqmmmmmmmqqqqqd##....',
+  '......#dq###qqqqqd#####q##....',
+  '.....#dq#..#q#........#qd#....',
+  '.....#dq#..#q#.......#qd#.....',
+  '.....#wm#.#dd#.......#q#......',
+  '.....####.####......#wd#......',
+  '....................####......'
  ];
  const markings=[
-  ['.##.','####','####','.##.'],
-  ['####','#..#','#..#','####'],
-  ['..#..','.#.#.','#...#','.#.#.','..#..'],
-  ['..#..','..#..','#####','..#..','..#..']
+  ['.hh.','hmmq','hmmq','.qq.'],
+  ['hhhq','h..q','h..q','mqqq'],
+  ['..h..','.h.q.','h.m.q','.m.q.','..q..'],
+  ['..h..','..h..','hhmqq','..q..','..q..']
  ];
- const crests=[
-  ['.#.','###','.#.'],
-  ['#####','#...#','#####'],
-  ['..#..','.#.#.','#...#','.#.#.','..#..'],
-  ['#.#.#','#####','#####']
- ];
+ const collars=['#b89269','#8da8aa','#b78ea9','#ddbb7e'];
+ function mix(a,b,ratio){
+  const channel=shift=>Math.round(((parseInt(a.slice(1),16)>>shift)&255)*(1-ratio)+((parseInt(b.slice(1),16)>>shift)&255)*ratio);
+  return '#'+[16,8,0].map(shift=>channel(shift).toString(16).padStart(2,'0')).join('');
+ }
  function pixels(ctx,rows,x,y,palette){
   for(let row=0;row<rows.length;row++)for(let col=0;col<rows[row].length;col++){
    const color=palette[rows[row][col]];
    if(color){ctx.fillStyle=color;ctx.fillRect(x+col,y+row,1,1)}
   }
  }
+ function egg(ctx,rarity,colors){
+  const {left,right}=shells[rarity];
+  const rim=mix(ink,colors.shade,.62),penumbra=mix(colors.shade,colors.shell,.43);
+  for(let y=0;y<18;y++){
+   const a=left[y],b=right[y],w=b-a+1;
+   ctx.fillStyle=ink;ctx.fillRect(a,y,w,1);
+   if(y===0||y===17||w<4)continue;
+   ctx.fillStyle=rim;ctx.fillRect(a+1,y,w-2,1);
+   if(w>=5&&y<16){
+    const start=Math.max(a+2,left[y-1]+1),end=Math.min(b-2,right[y-1]-1);
+    if(end<start)continue;
+    ctx.fillStyle=y<12?colors.shell:penumbra;ctx.fillRect(start,y,end-start+1,1);
+    if(y<9){ctx.fillStyle=colors.light;ctx.fillRect(start,y,y<5?Math.min(4,end-start+1):1,1)}
+    if(y>4){ctx.fillStyle=y>12?colors.shade:penumbra;ctx.fillRect(end,y,1,1)}
+   }
+  }
+  ctx.fillStyle=colors.light;ctx.fillRect(rarity===1?6:7,3,3,1);
+  ctx.fillStyle=mix(colors.light,colors.shell,.36);ctx.fillRect(5,6,2,2);
+  ctx.fillStyle=collars[rarity];ctx.fillRect(7,16,3+rarity,1);
+ }
  function draw(ctx,item,x,y,scale=1,hatched=false){
   const {palette,pattern}=PfertRanch.traits(item),colors=PfertRanch.palettes[palette];
-  const rarity=PfertRanch.tierOf(item.tier)?.glyph||1;
+  const rarity=(PfertRanch.tierOf(item.tier)?.glyph||1)-1;
+  const mid=mix(colors.light,colors.shell,.49),deep=mix(colors.shade,ink,.47);
   ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.scale(scale,scale);
-
-  ctx.fillStyle='#1d173b65';ctx.fillRect(hatched?-12:-7,8,hatched?24:14,2);
-  pixels(ctx,hatched?foal:egg,hatched?-12:-9,hatched?-10:-8,
-   {'#':ink,l:colors.light,s:colors.shell,q:colors.shade,w:leather,k:'#fff1c2'});
-  pixels(ctx,markings[pattern],hatched?1:-2,hatched?0:-1,{'#':colors.shade});
-  if(!hatched){
-   // A different rim extends each tier's outline independently of the inherited pattern.
-   const rim=crests[rarity-1],left=rarity===1?-1:-2,top=-8-(rarity===1?0:1);
-   for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]])pixels(ctx,rim,left+dx,top+dy,{'#':ink});
-   pixels(ctx,rim,left,top,{'#':trim[rarity-1]});
+  if(hatched){
+   ctx.fillStyle='#151a2b88';ctx.fillRect(-11,10,23,2);
+   pixels(ctx,foal,-15,-11,{'#':ink,l:colors.light,m:mid,s:colors.shell,q:colors.shade,d:deep,w:mane,v:maneLight,k:'#322537'});
+   ctx.fillStyle='#ffeed4';ctx.fillRect(-9,-6,1,1);
+   pixels(ctx,markings[pattern],2,0,{h:colors.shade,m:mix(colors.shade,colors.shell,.37),q:deep});
+  }else{
+   ctx.translate(-9,-9);
+   egg(ctx,rarity,colors);
+   pixels(ctx,markings[pattern],7,8,{h:colors.shade,m:mix(colors.shade,colors.shell,.34),q:deep});
+   ctx.fillStyle=contact;ctx.fillRect(6,17,7,1);
   }
   ctx.restore();
  }

@@ -4,49 +4,32 @@ Die Einträge nennen die Urheberschaft. Vorschläge sind keine Zusage zur Umsetz
 
 Jeder Punkt hat eine feste ID direkt über seinem Eintrag. IDs beim Ergänzen, Verschieben oder Erledigen nicht neu vergeben. Unterpunkte nutzen die Eltern-ID mit eigener Endnummer (z. B. `2.2.1`).
 
+## Offene Abnahmen zu umgesetzten Punkten
+
+- **1.2.** Die menschliche Verständlichkeitsprüfung ohne Erklärung ist offen.
+- **1.3.** Konsuul bestätigte die bisherige Kamerafahrt. Die neue, kleinere Ausdehnung und der sichtbare Übergang aus den festen Arenen sind noch nicht im Spiel abgenommen.
+- **2.1, 2.2, 2.2.1 und 2.4.** Der alte Ranch-Test deckt nur Teile der Speicher-, Brut- und Variantendaten ab. Der heutige Menüzugang, die neue Darstellung und die Berufspfade sind noch nicht direkt abgenommen.
+- **3.3 und 3.3.1.** Ein direkter Nachweis für die Manöver und die Lesbarkeit der beiden Marker im Kampf fehlt.
+
 ## Vorschläge von Konsuul
 
 ### Stage 1 · Gegner und Basar
 
-#### 1.1
+#### 1.4
 
-- [ ] **Unterschiedliche Gegner-Flugprofile.** Standardgegner kommen nicht alle gerade vom Bildschirmrand. Einige fliegen diagonal ein; andere preschen vor, halten kurz an, erfassen die Position des Pferts und stoßen dann gezielt vor. Das Pfert soll in Bewegung bleiben und auf unterschiedliche Muster reagieren. Anstürme gut ankündigen und im frühen Spiel sparsam einsetzen. Bestehende Boss-, Formations- und Spezialabläufe bewahren. In 1.1.5 umgesetzt und mit `node tests/test-encounters.cjs --flight-profiles` lokal geprüft. GitHub-Bestätigung steht aus. Flugprofile im aktuellen Stand erneut mit dem vorhandenen Flugprofil-Test geprüft.
-
-#### 1.2
-
-- [ ] **Basarwachen ohne Texte intuitiv erkennbar machen.** „Wache 1/2“ nicht durch Ziffern, Striche oder andere Zählzeichen ersetzen. Wachen und Anführer durch sichtbares Verhalten und ihre Beziehung zueinander unterscheiden, etwa durch ein am Gegner befestigtes Eskortenband, das beim Abschuss einer Wache sichtbar nachgibt. Die Darstellung darf keine Unverwundbarkeit vortäuschen. In einem kurzen Spieltest prüfen, ob jemand ohne Erklärung erkennt, dass beide Wachen vor dem Anführer fallen sollen. Keine eingeblendeten Texte im Spielfeld; die Regel in den Entwicklungsvorgaben festhalten. Bannerbänder und Wegfall beider Verbindungen lokal geprüft. Die Verständlichkeit ohne Erklärung im menschlichen Spieltest ist offen. Der vorhandene Flugprofil-Test prüft weiterhin beide Bänder und den Wegfall nach den Abschüssen.
-
-#### 1.3
-
-- [ ] **Dynamischer vertikaler Flugraum im ganzen Spiel.** Das Spielfeld kann höher sein als der sichtbare Ausschnitt. Die Kamera folgt Pferts Auf- und Abstieg sanft; das HUD bleibt fest. Jeder Abschnitt definiert seine sichtbaren oberen und unteren Fluggrenzen im selben System: weiter Himmel am Bosporus, wechselnde Dächer und Mauern im Basar, enge Felsprofile im Schmugglerstollen und breite Bossarenen. Engstellen rechtzeitig zeigen und einen erreichbaren Durchflug offenhalten. Erster Umsetzungsschritt: ein Basar-Übergang mit gemeinsamem Geländeprofil für Darstellung und Kollision; Zielwahl, Geschosse und Warnsignale am tatsächlichen Kameraausschnitt ausrichten. Danach abschnittsweise ausrollen. Keine neuen Eingaben oder Texte im Spielfeld. Gemeinsame Weltkoordinaten, Kameratotzone und Geländegrenzen sind eingebaut. Für die erweiterte Kamerafahrt gibt es keine passende vorhandene Direktprüfung.
+- [ ] **Sichtbare Höhlengabel für Sternenrahmen und Traubenboss.** Zwei früh erkennbare Tunnel ersetzen die bisherige Gabelanzeige. Oben wartet der Traubenboss, unten bleiben Sternenrahmen und EP-Belohnung. Vor dem Einflug bleibt die Spurwahl frei. Ab Beginn der mittleren Felswand verhindert die sichtbare, mit der Kollision deckungsgleiche Geometrie jeden Spurwechsel. Späte oder mittige Anflüge bleiben ohne Blockade lösbar. 16-Bit-Stil und Kamera aus 1.3 übernehmen. Die vorhandenen Eingaben bleiben erhalten und das Spielfeld bleibt textfrei.
 
 ### Stage 2 · Pferteranch
 
 Stage 1 bleibt als manueller Pfert-Run spielbar. Stage 2 baut darauf auf: **Eier finden → Pfohlen aufziehen → Anatolien-Missionen → Berufe meistern → Fame sammeln**. Die folgende Reihenfolge ist verbindlich für die Umsetzung. Zahlen außerhalb der Brutzeiten sind Startwerte für Spieltests.
 
-#### 2.1
-
-- [ ] **Ranch-Grundlage und Speicherstand.** Die Pferteranch als eigenen Menübereich mit Brutübersicht und Pfohlen-Liste anlegen. Einen separaten, versionierten lokalen Save für Eier, Pfohlen und aktive Spielzeit einführen; bestehende Talente und Bestzeiten nicht verändern. IDs und Speicherpfad so anlegen, dass Schlüpfen und spätere Belohnungen auch nach Neustart nicht doppelt verbucht werden. Der Menüeintrag und die Migration des Ranch-Prototyps sind eingebaut. Der alte Ranch-Test endet beim inzwischen entfernten Start-Kürzel.
-
-#### 2.2
-
-- [ ] **Ei-Drops und Schlüpfen.** Ab Minute **30:00** eines regulären Runs können besiegte Gegner einsammelbare Eier hinterlassen. Reihenfolge und Brutzeit: **pleb** (common, 5 Min.), **otto** (uncommon, 10 Min.), **wallach** (rare, 20 Min.), **hengst** (mythic rare, 60 Min.). Die Brut startet beim Einsammeln und läuft über mehrere Runs hinweg nur während aktiver Spielzeit weiter, nicht in Pause, Menüs, beim geschlossenen Spiel oder in Debug- und Übungsmodi. Die Ranch zeigt Rang und Restzeit; beim Schlüpfen erscheint genau ein Pfohlen. Ersten Drop-Pass mit moderater Rate, globalem Mindestabstand und seltenem Mythic-Tier testen. Unterschiede im Spielfeld über Form und Farbe, nicht über eingeblendeten Text, zeigen. Die vorhandenen Prüfungen für Drop-Schwelle, Gewichtung, aktive Brut und Schlupf laufen im Ranch-Test bis zur veralteten Menüprüfung durch.
-
-##### 2.2.1
-
-- [ ] **Erweiterung der Ei-Drops: Mutatoren und Farbvererbung.** Beim Drop können zusätzlich zur Seltenheit **Farbe und Muster unabhängig gewürfelt und kombiniert** werden. Muster: **Kreise, Rechtecke, Rauten und Kreuze**. Varianten-ID, Farbpalette und Muster im Spielstand speichern. Beide Merkmale sind auf der Eierschale sichtbar, gehen beim Schlüpfen aufs Fell des Pfohlens über und bleiben auf der Ranch sowie nach Neuladen erhalten. Ei und Pfohlen im vorgegebenen **16-Bit-Pixelstil von Pfert** ausarbeiten: vorhandenen Pixelmaßstab, Palette, Konturen und Lichtführung übernehmen. Farbe und Muster müssen auf Schale und Fell bei tatsächlicher Spiel- und Ranchgröße zusammengehörig und ohne Spielfeldtext lesbar sein. Seltenheit zusätzlich über die Ei-Form unterscheiden. Reload und ältere Eier ohne Variante mit Standardfarbe testen. Zuerst visuelle Varianten; keine Gameplay-Boni voraussetzen. Die vorhandenen Ranch-Prüfungen für gespeicherte Varianten und alte Eier laufen bis zur veralteten Menüprüfung durch. Die Lesbarkeit im Spiel ist offen.
-
 #### 2.3
 
-- [ ] **Anatolien-Missionen und Vorräte.** Pfert oder einzelne Pfohlen auf Missionen schicken; Pfret kann eine Mission weiterhin selbst manuell spielen. Wein und Käse fließen ins Training und in Skills. Konkrete Startregeln stehen unten bei den Dot-Systementwürfen. Weinberg und Dorfmarkt sind für Handflug und Aussenden eingebaut. Eine passende vorhandene automatisierte Missionsprüfung fehlt.
-
-#### 2.4
-
-- [ ] **Aufzucht, Level und Berufsskills.** Pfohlen auf der Pferteranch aufziehen, trainieren und in vier Berufe entwickeln: Voltigierhengst, Bauarbeiterhengst, Bauerhengst und Currywurststandhengst. Konkrete Level- und Skillwerte stehen unten bei den Dot-Systementwürfen. Die vier Berufe und ihre Skillpfade sind eingebaut. Eine passende vorhandene automatisierte Berufsprüfung fehlt.
+- [ ] **Anatolien-Missionen und Vorräte.** Pfert oder einzelne Pfohlen auf Missionen schicken; Pfret kann eine Mission weiterhin selbst manuell spielen. Wein und Käse fließen ins Training und in Skills. Konkrete Startregeln stehen unten bei den Dot-Systementwürfen. Weinberg und Dorfmarkt sind für Handflug mit Pfert oder Pfohlen sowie für ausgesandte Pfohlen eingebaut. Das Aussenden von Pfert selbst ist offen. Eine passende vorhandene automatisierte Missionsprüfung fehlt.
 
 #### 2.5
 
-- [ ] **Fame und Stage-3-Schwelle.** Mit mehr Pfohlen und aufgebauter Ranch Fame gewinnen. Ab einer Fame-Schwelle öffnet sich Stage 3; deren Inhalte bleiben geheim. Der konkrete Vorschlag für die Schwelle steht unten bei den Dot-Systementwürfen. Die Freigabeschwelle und einmaligen Fame-Quellen sind eingebaut. Eine passende vorhandene automatisierte Fame-Prüfung fehlt.
+- [ ] **Fame und Stage-3-Schwelle.** Mit mehr Pfohlen und aufgebauter Ranch Fame gewinnen. Ab einer Fame-Schwelle öffnet sich Stage 3; deren Inhalte bleiben geheim. Der konkrete Vorschlag für die Schwelle steht unten bei den Dot-Systementwürfen. Fame, einmalige Gutschriften und die Anzeige der erreichten Schwelle sind implementiert. Ein spielbarer Einstieg in Stage 3 steht aus. Eine passende vorhandene automatisierte Fame-Prüfung fehlt.
 
 #### 2.6
 
@@ -70,14 +53,6 @@ Stage 1 bleibt als manueller Pfert-Run spielbar. Stage 2 baut darauf auf: **Eier
 #### 3.2
 
 - [ ] **Basar und Großwesir lesbarer inszenieren.** Einen 20-Sekunden-Vergleich mit Einflug, sichtbarem Ausholen und Armbruch bauen. Die Flugbahn bleibt kontrastarm, der gebrochene Arm am Boss sichtbar. Beim Laser einen schmalen hellen Kern mit transparenter Außenkante erproben. Ziel: Gefahr und Trefferfortschritt bleiben ohne Ton und bei halber Fenstergröße erkennbar. Einflug, Ausholen und Armbruch in drei stummen Chromium-Szenen bei halber Größe geprüft.
-
-#### 3.3
-
-- [ ] **Ansturm in eine Käsekiste locken.** Vorschlag: In einer einzelnen Basarwelle hängt eine optional erreichbare Käsekiste. Pfert stellt sich vor die Kiste, lässt einen Gegner seine Position erfassen und weicht seitlich aus. Nur dessen festgelegter Ansturm bricht die Kiste auf und gibt einen Schutzschild für den laufenden Run frei. Die Kiste selbst verursacht keinen Kontaktschaden; Kistenrisse und Ansturmzeichen erklären die Gelegenheit ohne Spielfeldtext. Einfache Ausweichroute offenlassen, keine Zusatztaste und keine weiteren Spawns. Erster Umfang: eine Kiste, ein bestehendes Flugprofil, ein bereits vorhandener Schild-Drop. [Ansturm in Pfert](ARCHITEKTUR.md) · [Arcade-Inspiration: Gegner als Vorteil in Darius Gaiden](https://store.steampowered.com/app/1638330/Darius_Cozmic_Collection_Arcade/). Die Kistenvariante nutzt einen Gegner der letzten Basarwelle. Eine passende vorhandene Direktprüfung für die Kiste fehlt.
-
-##### 3.3.1
-
-- [ ] **Variante: Schild-Stürmer am Dachfirst.** Der Gegner kündigt den Ansturm sichtbar an und legt sich dann auf seine Spur fest. Pfert lockt ihn auf seine Flughöhe und wechselt am Dachfirst die Spur. Nur wenn der festgelegte Ansturm kontaktfrei vorbeigeht, wird der optionale Schutzschild für den laufenden Run freigegeben. Ein Abschuss allein löst diesen Bonus nicht aus. Damit reichen automatisches Zielen und Feuern für die Zusatzbelohnung nicht aus; die vorhandenen Schusshilfen und der Käserausch bleiben wirksam. Sichere Ausweichroute ohne Pflichtmanöver offenlassen. Baut auf 1.3 und dem Flugprofil sowie dem Schild-Drop aus 3.3 auf; eine Basarwelle genügt für den ersten Entwurf. Kein Menschennachweis und keine neue Eingabe. Der Dachfirst wechselt mit der Kistenvariante. Der Schild setzt eine Spuränderung nach der Festlegung und eine kontaktfreie Passage voraus. Eine passende vorhandene Direktprüfung fehlt.
 
 #### 3.4
 

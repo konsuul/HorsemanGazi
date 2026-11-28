@@ -25,16 +25,21 @@ const types = ['Fliegender Simit','Teppichräuber','Fliegende Sucuk','Messingkan
 const bosses = ['Großwesir der Teppiche','Sultan der Kaffeekessel','Pascha der Sucuk','Dschinn der Gewürzmühle','Großmeister der Basarkarawane','Krasser Schalke-04-Fan','Hochofen-Horst · Nachtschicht','Prisma-Observatorium','Gezeitenwerft'];
 const mainBossOrder=[0,1,2,3,4,7,8];
 const levels = ['DIE GOLDENE STADT','DER GROSSE BASAR','DIE STERNE DER WÜSTE','DER TÜRKISE BOSPORUS','DER PALAST IM MORGENROT'];
-const districtDuration=180;
+const districtDuration=180,terrainSegment=218,terrainSpeed=24;
+// Keep inward ledges and give the widest corridor 573 px against the original 478.
 const terrainProfiles=[
- {upper:[12,-55,-68,-36,12],lower:[567,622,582,610,567],stone:'#493e54',edge:'#9e7890'},
- {upper:[84,40,-64,35,84],lower:[495,550,615,540,495],stone:'#493048',edge:'#cc9176'},
- {upper:[-32,-76,-50,-92,-32],lower:[634,579,617,558,634],stone:'#76504b',edge:'#e7b080'},
- {upper:[-92,-110,-80,-108,-92],lower:[640,650,628,654,640],stone:'#244c60',edge:'#82ced2'},
- {upper:[58,-52,-76,-16,58],lower:[572,624,545,600,572],stone:'#4b425f',edge:'#b99abd'},
- {upper:[108,58,-45,24,108],lower:[467,520,569,496,467],stone:'#303747',edge:'#9da4a3'},
- {upper:[95,20,65,-27,95],lower:[508,458,573,525,508],stone:'#42313c',edge:'#cc9378'}
-];
+ {upper:[45,23,19,29,45],lower:[549,567,554,563,549]},
+ {upper:[84,55,20,53,84],lower:[495,543,565,540,495]},
+ {upper:[31,16,25,11,31],lower:[571,553,566,546,571]},
+ {upper:[11,5,15,5,11],lower:[573,577,569,578,573]},
+ {upper:[61,24,16,36,61],lower:[551,568,542,560,551]},
+ {upper:[108,61,26,49,108],lower:[467,520,550,496,467]},
+ {upper:[95,48,65,32,95],lower:[508,458,551,525,508]}
+].map(profile=>({
+ ...profile,
+ cameraMin:Math.min(0,Math.min(...profile.upper)-62)-16,
+ cameraMax:Math.max(0,Math.max(...profile.lower)-H)+32
+}));
 let cameraY=0;
 function arenaFlight(){
  return !!(boss||arcadeFire||formation||starRoute?.fork||!secret&&!ranchMission&&t<introDuration);
@@ -44,7 +49,7 @@ function terrainProfile(){
 }
 function flightEdges(x,profile=terrainProfile()){
  if(arenaFlight())return {top:62,bottom:H};
- const position=(Math.max(0,x)+(secret?secretTime:t)*24)/218;
+ const position=(Math.max(0,x)+(secret?secretTime:t)*terrainSpeed)/terrainSegment;
  const segment=Math.floor(position);
  const index=((segment%4)+4)%4,blend=position-segment;
  const mix=values=>values[index]+(values[index+1]-values[index])*blend;
@@ -58,7 +63,8 @@ function keepPilotInFlight(dt){
  player.y=flyY(player.x,player.y,Math.ceil(player.h/2)+13,Math.ceil(player.h/2)+19);
  if(arenaFlight()){cameraY=0;return}
  const screenY=player.y-cameraY;
- const target=clamp(player.y-clamp(screenY,161,407),-190,160);
+ const {cameraMin,cameraMax}=terrainProfile();
+ const target=clamp(player.y-clamp(screenY,161,407),cameraMin,cameraMax);
  cameraY+=(target-cameraY)*Math.min(1,dt*10);
  // Fast movement cannot leave the visible play area while the camera catches up.
  cameraY=clamp(cameraY,player.y-475,player.y-100);
@@ -70,17 +76,15 @@ function aimVisible(point){
 }
 function drawTerrain(){
  if(!player||state==='menu'||arenaFlight())return;
- const profile=terrainProfile();
- for(const side of ['top','bottom']){
-  const outer=side==='top'?-160:720;
-  c.fillStyle=profile.stone;c.beginPath();c.moveTo(0,outer);
-  for(let x=0;x<=W;x+=8)c.lineTo(x,flightEdges(x,profile)[side]);
-  c.lineTo(W,outer);c.closePath();c.fill();
-  c.strokeStyle=profile.edge;c.lineWidth=3;c.beginPath();
-  c.moveTo(0,flightEdges(0,profile)[side]);
-  for(let x=8;x<=W;x+=8)c.lineTo(x,flightEdges(x,profile)[side]);
-  c.stroke();
- }
+ const scene=secret?4+secretType:levelIndex;
+ const profile=terrainProfile(),travel=(secret?secretTime:t)*terrainSpeed;
+ const phase=((travel%terrainSegment)+terrainSegment)%terrainSegment;
+ const point=x=>({x,...flightEdges(x,profile)});
+ // Include every slope break, even when it falls between screen pixels.
+ const points=[point(0)];
+ for(let x=terrainSegment-phase;x<W;x+=terrainSegment)points.push(point(x));
+ points.push(point(W));
+ PfertArt.terrain(c,scene,points,travel,cameraY);
 }
 const powerNames = ['Rotwein','Weißwein','Rosé','Portwein','Schaumwein','Traubenmost','Riesling','Merlot','Malbec','Muskat','Sherry','Madeira','Eiswein','Cabernet','Tokaj','Burgunder'];
 const weaponNames = ['GLUTSALVE','PERLMUTT-FÄCHER','ROSEN-SUCHER','PORT-LASER','KORKENBLITZ','TRAUBENMOST','PRISMA-SPLITTER','SUCHE DER SÄGE','DONNERKETTE','MONDORBIT','SHERRY-MÖRSER','ECHO-WELLE','FROSTFÄCHER','KÄSE-VORTEX','GEWITTERKANONE','PHOENIX-FLUG'];
@@ -991,9 +995,11 @@ function renderRanch(message=''){
     button('ranch-send-'+id,'Pfohlen aussenden',()=>beginRanchMission(id,'sent'),ranchWritable&&ranchFoal>0)).join('');
  }
  overlay.classList.add('ranch-overlay');
- overlay.innerHTML='<section class="ranch-panel"><h2>Pferteranch</h2><p>Wein '+data.wine+' · Käse '+data.cheese+' · Aktive Brutzeit '+clock(data.active)+'</p>'+
-  '<p>Fame '+standing.fame+' / 100 · Berufe '+standing.jobs+' / 2 · Ausgebildet '+standing.trained+' / 3'+
-  (standing.unlocked?' · Stage 3 freigeschaltet':'')+'</p>'+
+ overlay.innerHTML='<section class="ranch-panel"><header class="ranch-ledger"><h2>Pferteranch</h2>'+
+  '<dl><div><dt>Wein</dt><dd>'+data.wine+'</dd></div><div><dt>Käse</dt><dd>'+data.cheese+'</dd></div>'+
+  '<div><dt>Aktive Brutzeit</dt><dd>'+clock(data.active)+'</dd></div><div><dt>Fame</dt><dd>'+standing.fame+' / 100</dd></div>'+
+  '<div><dt>Berufe</dt><dd>'+standing.jobs+' / 2</dd></div><div><dt>Ausgebildet</dt><dd>'+standing.trained+' / 3</dd></div></dl>'+
+  (standing.unlocked?'<p>Stage 3 freigeschaltet</p>':'')+'</header>'+
   (message?'<p role="status">'+message+'</p>':'')+(!ranchWritable||ranchSaveFailed?'<p>Speichern gerade nicht verfügbar.</p>':'')+
   back+body+'</section>';
  for(const {item,hatched} of cards)PfertRanchArt.draw(document.getElementById('ranch-animal-'+item.id).getContext('2d'),item,36,28,2,hatched);
@@ -1648,22 +1654,8 @@ function updateBazaarChallenge(e,oldX,oldY,contact){
 function drawBazaarChallenge(){
  const challenge=player?.bazaarChallenge;
  if(!challenge||challenge.spent||challenge.unit.hp<=0||challenge.unit.exited||challenge.unit.flight?.phase==='exit')return;
- const {x,y,kind}=challenge.marker;
- c.save();c.translate(x,y);
- c.fillStyle='#282336';c.strokeStyle='#efbc7f';c.lineWidth=2;
- if(kind==='crate'){
-  c.fillRect(-19,-17,38,34);c.strokeRect(-19,-17,38,34);
-  c.fillStyle='#a9634a';c.fillRect(-16,-13,32,7);c.fillRect(-16,5,32,8);
-  c.beginPath();c.moveTo(3,-16);c.lineTo(-5,-5);c.lineTo(4,1);c.lineTo(-1,16);c.stroke();
- }else{
-  c.beginPath();c.moveTo(-37,16);c.lineTo(0,-22);c.lineTo(37,16);c.closePath();c.fill();c.stroke();
-  c.fillStyle='#7baeb8';c.fillRect(-22,13,44,4);
- }
- const f=challenge.unit.flight;
- if(f.phase==='aim'){
-  c.fillStyle='#ffda9b';c.fillRect(-25,-25,50*clamp(f.wait/aimedRushWindup,0,1),3);
- }
- c.restore();
+ const {x,y,kind}=challenge.marker,f=challenge.unit.flight;
+ PfertArt.bazaarMarker(c,x,y,kind,f.phase==='aim'?clamp(f.wait/aimedRushWindup,0,1):0);
 }
 function sweptEnemyContact(e,oldX,oldY,playerX,playerY){
  // Use relative motion to catch a crossing even if both boxes miss at frame end.
@@ -3866,6 +3858,7 @@ function render(still=false){
  const arrival=!secret&&t>=districtDuration&&!reducedMotion?.matches?Math.min(1,(t%districtDuration)/.8):1;
  PfertArt.background(c,levelIndex,now,secret?secretType:0,arrival);
  c.translate(0,-cameraY);
+ drawTerrain();
  if(boss?.i===0&&boss.encounter){c.fillStyle='#151b2d35';c.fillRect(0,62,W,H-62)}
  if(starRoute?.fork){
   c.fillStyle='rgba(150,220,198,.13)';c.fillRect(0,110,W,140);c.fillRect(0,349,W,89);
@@ -3954,7 +3947,6 @@ function render(still=false){
  if(player&&state==='playing'&&owns('V2-13')){const angle=runTime*2; c.fillStyle=player.metaGuardCooldown>0?'#71888b':'#fff0aa';c.beginPath();c.arc(player.x+Math.cos(angle)*45,player.y+Math.sin(angle)*32,6,0,Math.PI*2);c.fill()}
  if(player)drawFieldPowerEffects();
  for(const s of shots)if(s.life>0)PfertArt.hostile(c,s);
- drawTerrain();
  if(player)PfertArt.hitCue(c,player,runTime);
  c.restore();
  if(player&&(state==='playing'||state==='upgrade'||state==='transition'||state==='paused')){

@@ -94,3 +94,10 @@ Bei **Getränke Jörg Kopatz** orientieren sich Schriftzug, Rotkontrast und Kron
 ## Teaser
 
 [teaser-v1.png](../tests/assets/teaser-v1.png) wurde mit dem eingebauten Imagegen-Tool erstellt. Bosporus und Figuren-Atlas dienten als Referenzen; das Pfert, Käse und Wein sind absichtlich nur als dunkle Silhouetten erkennbar. Der vollständige Prompt steht unter teaser in prompts.json.
+
+
+## Flugränder, Basarobjekte und Pferteranch · 28.11.2026
+
+- Die [Flugränder](../Pfert/art.js) verwenden wiederverwendete Canvas-Kacheln je Gebiet und Kante. Goldene Stadt und Palast nutzen Arkaden und Iznik-Friese, der Basar Holz und Stoffmarkisen, die Wüste Sandstein und die Meerenge Anleger und Lastkähne mit dem vorhandenen Vordergrund-Zuschnitt. Im Ruhrpott stehen Stollenholz, Zweckel-Ziegel, Pilaster und Gleise der Nachtschicht mit genieteten Krantraversen, Feuerziegeln und tief liegender Ofenreflexion gegenüber.
+- Massive Details liegen in der Geländephase der Kollision und werden an deren Kante abgeschnitten. Kämpfer, Warnzeichen und Geschosse liegen vor der Geländezeichnung. Kiste und Dachfirst sind eigene, textfreie Basar-Requisiten mit getrennt gezeichnetem Ansturmzeichen.
+- [Ranch-Sprites](../Pfert/ranch-art.js) verwenden vier Eiersilhouetten und vier geerbte Fellzeichen. Gestufte Schatten, getrennte Fell- und Mähnenpartien und gerahmte Karten verbinden sie mit der Ranch-Anzeige.

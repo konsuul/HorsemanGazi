@@ -2,6 +2,50 @@
 
 [Offene Roadmap](ROADMAP.md) · [Spielarchitektur](ARCHITEKTUR.md) · [Testanleitung](../tests/README.md)
 
+## Vorschläge von Konsuul
+
+### Stage 1 · Gegner und Basar
+
+#### 1.1
+
+- [x] **Unterschiedliche Gegner-Flugprofile.** Standardgegner kommen nicht alle gerade vom Bildschirmrand. Einige fliegen diagonal ein; andere preschen vor, halten kurz an, erfassen die Position des Pferts und stoßen dann gezielt vor. Das Pfert soll in Bewegung bleiben und auf unterschiedliche Muster reagieren. Anstürme gut ankündigen und im frühen Spiel sparsam einsetzen. Bestehende Boss-, Formations- und Spezialabläufe bewahren. Umgesetzt seit 1.1.5. Der vorhandene Flugprofil-Test prüft diagonale Einflüge, Ansturmphasen, Frost, Pause, Kontakt und Druckbegrenzung.
+
+#### 1.2
+
+- [x] **Basarwachen ohne Texte intuitiv erkennbar machen.** „Wache 1/2“ nicht durch Ziffern, Striche oder andere Zählzeichen ersetzen. Wachen und Anführer durch sichtbares Verhalten und ihre Beziehung zueinander unterscheiden, etwa durch ein am Gegner befestigtes Eskortenband, das beim Abschuss einer Wache sichtbar nachgibt. Die Darstellung darf keine Unverwundbarkeit vortäuschen. In einem kurzen Spieltest prüfen, ob jemand ohne Erklärung erkennt, dass beide Wachen vor dem Anführer fallen sollen. Keine eingeblendeten Texte im Spielfeld; die Regel in den Entwicklungsvorgaben festhalten. Eskortenbänder verbinden beide Wachen mit dem Anführer und verschwinden beim jeweiligen Abschuss. Der vorhandene Flugprofil-Test prüft die Bänder, ihr Auflösen und die textfreie Darstellung.
+
+#### 1.3
+
+- [x] **Dynamischer vertikaler Flugraum im ganzen Spiel.** Das Spielfeld kann höher sein als der sichtbare Ausschnitt. Die Kamera folgt Pferts Auf- und Abstieg sanft; das HUD bleibt fest. Jeder Abschnitt definiert seine sichtbaren oberen und unteren Fluggrenzen im selben System: weiter Himmel am Bosporus, wechselnde Dächer und Mauern im Basar, enge Felsprofile im Schmugglerstollen und breite Bossarenen. Engstellen rechtzeitig zeigen und einen erreichbaren Durchflug offenhalten. Erster Umsetzungsschritt: ein Basar-Übergang mit gemeinsamem Geländeprofil für Darstellung und Kollision; Zielwahl, Geschosse und Warnsignale am tatsächlichen Kameraausschnitt ausrichten. Danach abschnittsweise ausrollen. Keine neuen Eingaben oder Texte im Spielfeld. Konsuul hat den erweiterten Flugraum im bisherigen Hauptspiel bestätigt. Die neue Ausdehnung beträgt zusammen höchstens 573 px gegenüber ursprünglich 478 px, also rund +20 %. Engstellen und bewusst feste Intro-, Boss- und Spezialarenen bleiben erhalten. Gelände und Kollisionskante nutzen dieselben Profilknoten.
+
+### Stage 2 · Pferteranch
+
+#### 2.1
+
+- [x] **Ranch-Grundlage und Speicherstand.** Die Pferteranch als eigenen Menübereich mit Brutübersicht und Pfohlen-Liste anlegen. Einen separaten, versionierten lokalen Save für Eier, Pfohlen und aktive Spielzeit einführen; bestehende Talente und Bestzeiten nicht verändern. IDs und Speicherpfad so anlegen, dass Schlüpfen und spätere Belohnungen auch nach Neustart nicht doppelt verbucht werden. Ranch-Menü und versionierter Save mit Migration sind implementiert. Der ältere Ranch-Test auf dem Vorarbeitsbranch kam bis zur überholten Menüprüfung für das Start-Kürzel.
+
+#### 2.2
+
+- [x] **Ei-Drops und Schlüpfen.** Ab Minute **30:00** eines regulären Runs können besiegte Gegner einsammelbare Eier hinterlassen. Reihenfolge und Brutzeit: **pleb** (common, 5 Min.), **otto** (uncommon, 10 Min.), **wallach** (rare, 20 Min.), **hengst** (mythic rare, 60 Min.). Die Brut startet beim Einsammeln und läuft über mehrere Runs hinweg nur während aktiver Spielzeit weiter, nicht in Pause, Menüs, beim geschlossenen Spiel oder in Debug- und Übungsmodi. Die Ranch zeigt Rang und Restzeit; beim Schlüpfen erscheint genau ein Pfohlen. Ersten Drop-Pass mit moderater Rate, globalem Mindestabstand und seltenem Mythic-Tier testen. Unterschiede im Spielfeld über Form und Farbe, nicht über eingeblendeten Text, zeigen. Drop-Schwelle, Seltenheitsstufen und Brut über aktive Spielzeit sind implementiert. Die vorhandenen Prüfungen dafür liefen auf der Vorarbeit bis zur überholten Menüprüfung durch.
+
+##### 2.2.1
+
+- [x] **Erweiterung der Ei-Drops: Mutatoren und Farbvererbung.** Beim Drop können zusätzlich zur Seltenheit **Farbe und Muster unabhängig gewürfelt und kombiniert** werden. Muster: **Kreise, Rechtecke, Rauten und Kreuze**. Varianten-ID, Farbpalette und Muster im Spielstand speichern. Beide Merkmale sind auf der Eierschale sichtbar, gehen beim Schlüpfen aufs Fell des Pfohlens über und bleiben auf der Ranch sowie nach Neuladen erhalten. Ei und Pfohlen im vorgegebenen **16-Bit-Pixelstil von Pfert** ausarbeiten: vorhandenen Pixelmaßstab, Palette, Konturen und Lichtführung übernehmen. Farbe und Muster müssen auf Schale und Fell bei tatsächlicher Spiel- und Ranchgröße zusammengehörig und ohne Spielfeldtext lesbar sein. Seltenheit zusätzlich über die Ei-Form unterscheiden. Reload und ältere Eier ohne Variante mit Standardfarbe testen. Zuerst visuelle Varianten; keine Gameplay-Boni voraussetzen. Farbe und Muster werden unabhängig bestimmt, gespeichert und auf das Pfohlen übertragen. Vorhandene Datenprüfungen für Varianten und ältere Eier liefen bis zur überholten Menüprüfung durch. Die neuen Sprites verwenden vier Eiersilhouetten sowie gestufte Licht- und Schattenfarben.
+
+#### 2.4
+
+- [x] **Aufzucht, Level und Berufsskills.** Pfohlen auf der Pferteranch aufziehen, trainieren und in vier Berufe entwickeln: Voltigierhengst, Bauarbeiterhengst, Bauerhengst und Currywurststandhengst. Konkrete Level- und Skillwerte stehen unten bei den Dot-Systementwürfen. Vier Berufe mit Training, Stufen und jeweils zwei Skillpfaden sind im Ranch-Code vorhanden.
+
+### P1 · Schwierigkeit und Lesbarkeit
+
+#### 3.3
+
+- [x] **Ansturm in eine Käsekiste locken.** Vorschlag: In einer einzelnen Basarwelle hängt eine optional erreichbare Käsekiste. Pfert stellt sich vor die Kiste, lässt einen Gegner seine Position erfassen und weicht seitlich aus. Nur dessen festgelegter Ansturm bricht die Kiste auf und gibt einen Schutzschild für den laufenden Run frei. Die Kiste selbst verursacht keinen Kontaktschaden; Kistenrisse und Ansturmzeichen erklären die Gelegenheit ohne Spielfeldtext. Einfache Ausweichroute offenlassen, keine Zusatztaste und keine weiteren Spawns. Erster Umfang: eine Kiste, ein bestehendes Flugprofil, ein bereits vorhandener Schild-Drop. [Ansturm in Pfert](ARCHITEKTUR.md) · [Arcade-Inspiration: Gegner als Vorteil in Darius Gaiden](https://store.steampowered.com/app/1638330/Darius_Cozmic_Collection_Arcade/). Die Käsekiste nutzt einen Gegner der letzten Basarwelle. Ein qualifizierter, kontaktfreier Ansturm kann genau einen Schild freigeben. Die Zeichnung zeigt Holzbretter, Beschläge und eine Bruchfuge.
+
+##### 3.3.1
+
+- [x] **Variante: Schild-Stürmer am Dachfirst.** Der Gegner kündigt den Ansturm sichtbar an und legt sich dann auf seine Spur fest. Pfert lockt ihn auf seine Flughöhe und wechselt am Dachfirst die Spur. Nur wenn der festgelegte Ansturm kontaktfrei vorbeigeht, wird der optionale Schutzschild für den laufenden Run freigegeben. Ein Abschuss allein löst diesen Bonus nicht aus. Damit reichen automatisches Zielen und Feuern für die Zusatzbelohnung nicht aus; die vorhandenen Schusshilfen und der Käserausch bleiben wirksam. Sichere Ausweichroute ohne Pflichtmanöver offenlassen. Baut auf 1.3 und dem Flugprofil sowie dem Schild-Drop aus 3.3 auf; eine Basarwelle genügt für den ersten Entwurf. Kein Menschennachweis und keine neue Eingabe. Der Dachfirst wechselt mit der Käsekiste. Für den Schild muss Pfert nach Festlegung der Spur kontaktfrei ausweichen. Der Dachfirst zeigt gestufte Dachziegel und einen Mosaikfries.
+
 ## Umgebungsgefahren, Pause und Kampf · 27.11.2026
 
 - [x] **Umgebungsgefahren.** Ab 2:49 erscheinen zwei bis drei angekündigte Wellen pro Begegnung. Arkadenfeuer, Fallgitter, Kreuzfeuer, Flutkammer und Palastgitter nutzen horizontale, vertikale oder wechselnde freie Spuren. Der Hintergrund graut während der Begegnung aus. `test-encounters.cjs` und `test-readability.cjs` haben Warnzeit, Pause, Treffergrenzen, Punkte, Ausschluss paralleler Begegnungen und die Rendergrenzen bestanden.
