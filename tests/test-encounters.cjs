@@ -64,6 +64,10 @@ globalThis.encounters = {
 };
 })();`), sandbox);
 const game = sandbox.encounters;
+if(process.argv.includes('--bazaar-encounters')){
+ testBazaarEncounters();
+ process.exit(0);
+}
 function setup(clock = 0, bosses = 0) {
  game.reset();
  game.prepare();
@@ -816,46 +820,59 @@ assert.ok(!game.state().enemies.some(unit=>unit.blocker));
 assert.equal(game.state().blockerPatrolDelay,0);
 console.log('OK: Teppich und drei Blocker mit Ausweichrouten, Kontakt, Cooldown und Abflug.');
 
-setup(240);
-advance(11.1);
-const firstWave = game.state().player.bazaarWaves[0];
-const members = game.state().enemies.filter(enemy => enemy.bazaarWave === firstWave);
-assert.equal(members.length, 6, 'Erste Basarwelle erreicht ihre volle Besetzung');
-assert.equal(firstWave.spawned, members.length);
-for (const member of members.slice(0, -1)) game.damageEnemy(member, member.hp, member.x, member.y);
-assert.equal(firstWave.awarded, false);
-const last = members.at(-1), before = game.state();
-const defeatPoints = Math.round((100 + last.i * 35) * (last.elite ? 1.5 : 1) * (1 + Math.min(2, (before.combo + 1) * .04)));
-game.damageEnemy(last, last.hp, last.x, last.y);
-assert.equal(game.state().score, before.score + defeatPoints + 250);
-assert.match(game.state().noticeText, /\+250/);
-advance(.5);
-assert.equal(game.state().score, before.score + defeatPoints + 250);
+function testBazaarEncounters(){
+ function holdFirstWave(){
+  setup(240);
+  for(let i=0;i<222;i++){
+   game.update(.05);
+   const {enemies,player}=game.state();
+   for(const enemy of enemies){
+    if(enemy.bazaarWave===player.bazaarWaves[0])enemy.speed=0;
+   }
+  }
+ }
 
-setup(240);
-advance(11.1);
-const missed = game.state().player.bazaarWaves[0];
-const escapees = game.state().enemies.filter(enemy => enemy.bazaarWave === missed);
-escapees[0].x = -200;
-game.update(.05);
-assert.ok(!game.state().enemies.includes(escapees[0]));
-for (const enemy of escapees.slice(1)) game.damageEnemy(enemy, enemy.hp, enemy.x, enemy.y);
-assert.equal(missed.awarded, false, 'Entkommener Gegner verhindert Wellenbonus');
+ holdFirstWave();
+ const firstWave = game.state().player.bazaarWaves[0];
+ const members = game.state().enemies.filter(enemy => enemy.bazaarWave === firstWave);
+ assert.equal(members.length, 6, 'Erste Basarwelle erreicht ihre volle Besetzung');
+ assert.equal(firstWave.spawned, members.length);
+ for (const member of members.slice(0, -1)) game.damageEnemy(member, member.hp, member.x, member.y);
+ assert.equal(firstWave.awarded, false);
+ const last = members.at(-1), before = game.state();
+ const defeatPoints = Math.round((100 + last.i * 35) * (last.elite ? 1.5 : 1) * (1 + Math.min(2, (before.combo + 1) * .04)));
+ game.damageEnemy(last, last.hp, last.x, last.y);
+ assert.equal(game.state().score, before.score + defeatPoints + 250);
+ assert.match(game.state().noticeText, /\+250/);
+ advance(.5);
+ assert.equal(game.state().score, before.score + defeatPoints + 250);
 
-setup(719.95, 2);
-game.setSpawn(0);
-const types = new Set();
-for (let i = 0; i < 450; i++) {
+ holdFirstWave();
+ const missed = game.state().player.bazaarWaves[0];
+ const escapees = game.state().enemies.filter(enemy => enemy.bazaarWave === missed);
+ escapees[0].x = -200;
  game.update(.05);
- for (const enemy of game.state().enemies) types.add(enemy.i);
+ assert.ok(!game.state().enemies.includes(escapees[0]));
+ for (const enemy of escapees.slice(1)) game.damageEnemy(enemy, enemy.hp, enemy.x, enemy.y);
+ assert.equal(missed.awarded, false, 'Entkommener Gegner verhindert Wellenbonus');
+
+ setup(719.95, 2);
+ game.setSpawn(0);
+ const types = new Set();
+ for (let i = 0; i < 450; i++) {
+  game.update(.05);
+  for (const enemy of game.state().enemies) types.add(enemy.i);
+ }
+ assert.deepEqual([...types].sort(), [3, 4, 6]);
+ const mixed = game.state().enemies.filter(enemy => enemy.fireAlongLane);
+ assert.ok(mixed.some(enemy => enemy.y < 180));
+ assert.ok(mixed.some(enemy => enemy.y > 380));
+ game.skipTo(747.99, 2);
+ game.update(.02);
+ assert.ok(game.state().enemies.some(enemy => !enemy.fireAlongLane && enemy.x > 980), 'Zufallsspawn kehrt zurück');
+ console.log('OK: Basarbonus, entkommene Gegner und spätere Rollenwelle.');
 }
-assert.deepEqual([...types].sort(), [3, 4, 6]);
-const mixed = game.state().enemies.filter(enemy => enemy.fireAlongLane);
-assert.ok(mixed.some(enemy => enemy.y < 180));
-assert.ok(mixed.some(enemy => enemy.y > 380));
-game.skipTo(747.99, 2);
-game.update(.02);
-assert.ok(game.state().enemies.some(enemy => !enemy.fireAlongLane && enemy.x > 980), 'Zufallsspawn kehrt zurück');
+testBazaarEncounters();
 
 function secondPhase(index) {
  setup(655);
