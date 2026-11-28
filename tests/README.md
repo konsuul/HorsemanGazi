@@ -13,7 +13,7 @@ Tests passend zur Änderung auswählen; mehrere Bereiche bei Wechselwirkungen ge
 - `node tests/test-encounters.cjs --permute` prüft die 13 neuen Regeln und die getrennten Trefferzonen der Kanne. Der reguläre Begegnungstest enthält diese Fälle ebenfalls.
 - `node tests/test-scoreboard.cjs`: Punktetafel, Sortierung und Speicherung.
 - `node tests/test-game.cjs`: Kampf, Waffen, Rückwärtsschaden, Suchraketenmaße, Unsterblichkeitsschalter, normale und spezielle Feuertimer, Karten, Gegner, Bosssegmente und Geheimlevel sowie Musikrotation (alle MP3-Dateien, neu gemischte Durchläufe und keine direkte Wiederholung am Rundenwechsel).
-- `node tests/test-game.cjs --boomerang` prüft Durchschläge vor der Umkehr und erneute Treffer auf dem Rückflug.
+- `node tests/test-game.cjs --boomerang` prüft, dass Bumerangkäse im Kartenpool fehlt und Standardschüsse mit ihren Durchschlägen vorwärts fliegen.
 - `node tests/test-game.cjs --rockets` prüft fünf Suchraketen, Größe und Schaden sowie Bosssegment-Zielwahl und Treffer in sechs Orbitphasen. Die Startposition hält die vergrößerte Rakete bis zur Zielprüfung außerhalb der Bosssegmente.
 - `node tests/test-encounters.cjs --boss-attacks`: Angriffsfolgen aller neun Bosse inklusive Warnungen und Wellen der 18 Sonderangriffe.
 - `node tests/test-encounters.cjs --telegraphs` prüft beim Teppich und bei Impulsangriffen dass die Geschosse ohne sichtbare Warnlinien abgefeuert werden.
@@ -30,7 +30,7 @@ Tests passend zur Änderung auswählen; mehrere Bereiche bei Wechselwirkungen ge
 - `node tests/test-assets.cjs`: Asset-Laden, Fallbacks und Bildausschnitte. Mit `--ruhr` nur die Ruhrpott-Kulissen prüfen.
 - `node tests/test-balance.cjs`: Waffen-DPS-Vergleich.
 - `node tests/test-meta.cjs` und `node tests/test-meta-game.cjs`: Talentbaum, Speicherung und Talentwirkungen.
-- `node tests/test-all.cjs`: vollständiger Testlauf in GitHub Actions. Er findet alle `test-*.cjs`-Suiten und führt auch die separaten Prüfungen für Bumerang, Warnspuren, Formationen, Windschatten und Basarkarawane aus.
+- `node tests/test-all.cjs`: vollständiger Testlauf in GitHub Actions. Er findet alle `test-*.cjs`-Suiten und führt auch die separaten Prüfungen für Kartenentfernung, Warnspuren, Formationen, Windschatten und Basarkarawane aus.
 
 GitHub Actions prüft zusätzlich den Spielstart, die Pause und das Fortsetzen in Chromium. Die dafür nötigen Browser-Abhängigkeiten installiert der Workflow auf dem Runner.
 

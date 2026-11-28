@@ -14,7 +14,7 @@ const breakShotDamage=.252,bounceCrustDamage=.21,hitFragmentDamage=.21;
 const doubleCheeseDamage=.48;
 const starOrbRadius=128,starOrbFlightTime=.36,starOrbPickupDelay=.25;
 const laserDamageScale=1.6,laserIntervalScale=2;
-const bossHealthMultiplier=1.2;
+const enemyHealthThreatScale=.9,bossHealthMultiplier=1.2;
 function enemyDensity(time){
  return (25+125*clamp(time/fullEnemyDensityTime,0,1))*(firstBossDefeated?.85:1)/60;
 }
@@ -112,7 +112,6 @@ const cardDefs = [
  {id:'snakeShot',icon:'∿',title:'Schlangenlinie',desc:'Standardgeschosse und Wein-Sonderangriffe schwingen.',max:3},
  {id:'seekShot',icon:'◎',title:'Spürnase',desc:'Standardgeschosse, Weinangriffe und Laser verfolgen Gegner.',max:3},
  {id:'breakShot',icon:'✣',title:'Käsebruch',desc:'Treffer erzeugen Splitter mit 25,2 % des auslösenden Schadens.',max:2},
- {id:'boomerang',icon:'↶',title:'Bumerangkäse',desc:'Standardschüsse kehren nach dem letzten möglichen Treffer oder nach einer Sekunde Flug um. Auf dem Rückweg können sie erneut treffen.',max:1},
  {id:'carousel',icon:'⟳',title:'Käsekarussell',desc:'Eine Käsekugel kreist dauerhaft um das Pfert. Der Basisschuss feuert weiter geradeaus.',max:1},
  {id:'bounceCrust',icon:'↱',title:'Sprungkruste',desc:'Standardschüsse prallen einmal zusätzlich ab. Beim ersten Abpraller löst sich ein Splitter.',max:1},
  {id:'damage',icon:'✦',title:'Käsereifung',desc:'24 % mehr Schaden je Rang, multipliziert mit anderen Effekten.',max:10},
@@ -156,12 +155,13 @@ function extraShotScale(index,hasWine=false){
 const specialCards=new Set(['charge','blast','tempo','orbital']);
 const projectileCards=new Set(['velocity','pierce','ricochet']);
 const projectileSources=['spread','rear','breakShot','fork',...cartridges.filter(card=>card.id!=='sunLance').map(card=>card.id)];
+// AH remains reserved for the retired Bumerangkäse card.
 const cardCodes={
  healing:'A',multiShot:'B',fanShot:'C',snakeShot:'D',seekShot:'E',breakShot:'F',
  damage:'G',charge:'H',spread:'I',critical:'J',size:'K',duration:'L',velocity:'M',
  pierce:'N',blast:'O',agility:'P',magnet:'Q',ricochet:'R',chain:'S',frost:'T',
  ember:'U',echo:'V',rear:'W',guard:'X',execute:'Y',fork:'Z',cascade:'AA',
- shatter:'AB',echoForge:'AC',orbital:'AD',mastery:'AE',tempo:'AF',cellar:'AG',boomerang:'AH',carousel:'AI',bounceCrust:'AJ'
+ shatter:'AB',echoForge:'AC',orbital:'AD',mastery:'AE',tempo:'AF',cellar:'AG',carousel:'AI',bounceCrust:'AJ'
 };
 const cardValues={
  fanShot:r=>2*r,
@@ -202,7 +202,6 @@ const cardEffectLabels={
  snakeShot:(r,rank)=>'±'+numberLabel.format(r)+' / '+numberLabel.format(cardValues.snakeShot(rank,true))+' px (Geschoss / Laser)',
  seekShot:(r,rank)=>numberLabel.format(r)+' / '+numberLabel.format(cardValues.seekShot(rank,true))+' Lenkstärke (Geschoss / Laser)',
  breakShot:(r,rank)=>r+' Splitter · '+cardValues.breakShot(rank,true)+' zusätzlich bei Waffen-Splittern',
- boomerang:r=>r?'55 % Schaden auf dem Rückweg':'Kein Rückflug',
  carousel:r=>r?'Dauerhafter Kreisflug + Basisschuss':'Kein Kreisflug',
  bounceCrust:r=>r?'+1 Abpraller · Splitter mit 21 % Schaden':'Kein Splitter beim Abprallen',
  damage:r=>'+'+percent(r-1)+' Schaden',
@@ -1492,7 +1491,7 @@ function offerCards(){
  const hasProjectiles=!laserBuild||projectileSources.some(id=>upgrades[id]>0);
  const available=cardDefs.filter(({id,max})=>upgrades[id]<max&&
   (id!=='healing'||canHeal)&&(id!=='echo'||!upgrades.echoForge)&&
-  (!laserBuild||(!specialCards.has(id)&&id!=='boomerang'&&id!=='bounceCrust'))&&
+  (!laserBuild||(!specialCards.has(id)&&id!=='bounceCrust'))&&
   (hasProjectiles||!projectileCards.has(id)));
  const pool=available.filter(card=>!card.repeatable&&!card.rare);
  const rarePool=available.filter(card=>card.rare&&runTime>=120&&card.requires.every(group=>group.some(id=>upgrades[id]>0)));
@@ -1770,22 +1769,14 @@ function addBullet(angle,style,charged,power,scale=1,offset=0){
 }
 function mutateStandardShot(b){
  if(!b)return;
- if(upgrades.boomerang)b.boomerangAt=1;
  if(upgrades.bounceCrust){b.bounces++;b.crust=true}
 }
-function turnBoomerang(b){
- b.returning=true;
- b.vx=-Math.abs(b.vx);b.vy=-b.vy;
- b.damage*=.55;
- b.hit.clear();
-}
-function finishProjectileHit(b,target){
+function finishProjectileHit(b){
  b.homing=false;
  b.seekRank=0;
  b.target=null;
  if(b.pierce)return false;
  if(b.remaining>0){b.remaining--;return false}
- if(b.boomerangAt&&!b.returning){b.returnContact=target;return true}
  b.dead=true;
  return b.dead;
 }
@@ -2280,7 +2271,7 @@ function spawnLaterMainWaves(previousTime){
  }
 }
 function enemy(i,y){
- const elite=t>120&&Math.random()<Math.min(.22,.06+t/4500), hp=Math.round([2,3,4,5,4,6,6,9,9,14][i]*(1+threat*.6)*(elite?1.4:1))*(elite?1:.9);
+ const elite=t>120&&Math.random()<Math.min(.22,.06+t/4500), hp=Math.round([2,3,4,5,4,6,6,9,9,14][i]*(1+threat*enemyHealthThreatScale)*(elite?1.4:1))*(elite?1:.9);
  const sizes=[[42,42],[56,46],[54,34],[46,54],[58,34],[46,58],[60,44],[52,54],[60,48],[78,62]][i];
  const unit={i,x:W+sizes[0]/2+8,y:y??270,w:sizes[0],h:sizes[1],hp,max:hp,age:0,fire:rand(1,2.8),speed:rand(65,100)+Math.min(t/20,90),phase:rand(0,6),flash:0,elite,slow:0,slowTime:0,burnLife:0,burnDps:0};
  enemies.push(unit);
@@ -2394,7 +2385,7 @@ function spawnBlocker(previousTime){
  const index=blockerOffsets.findIndex(offset=>previousTime<cycleStart+offset&&t>=cycleStart+offset);
  if(index<0||enemies.some(unit=>unit.blocker))return;
  const unit=enemy(9,(cycle+index)%2===0?205:395);
- const hp=Math.round(55*(1+threat*.6));
+ const hp=Math.round(55*(1+threat*enemyHealthThreatScale));
  Object.assign(unit,{blocker:true,lifetime:blockerDuration,x:W+165+8,w:330,h:210,speed:24,elite:false,hp,max:hp});
 }
 function spawnBlockerPatrol(dt){
@@ -2406,7 +2397,7 @@ function spawnBlockerPatrol(dt){
  if(!blockerPatrolQueue.length)blockerPatrolQueue=blockerPatrols.slice();
  const index=Math.floor(Math.random()*blockerPatrolQueue.length);
  const [patrol]=blockerPatrolQueue.splice(index,1);
- const unit=enemy(9,patrol.fromY),hp=Math.round(patrol.hp*(1+threat*.6));
+ const unit=enemy(9,patrol.fromY),hp=Math.round(patrol.hp*(1+threat*enemyHealthThreatScale));
  const edge=patrol.side===1?W+patrol.w/2+8:-patrol.w/2-8;
  Object.assign(unit,{blocker:true,patrol,edge,x:edge,w:patrol.w,h:patrol.h,hp,max:hp,
   elite:false,lifetime:patrolDuration,sweepTime:0});
@@ -2432,7 +2423,7 @@ function spawnRareEnemy(y){
    [rareEnemyQueue[i],rareEnemyQueue[j]]=[rareEnemyQueue[j],rareEnemyQueue[i]];
   }
  }
- const rareEnemy=rareEnemyQueue.pop(),hp=8*(1+threat*.6);
+ const rareEnemy=rareEnemyQueue.pop(),hp=8*(1+threat*enemyHealthThreatScale);
  enemies.push({i:0,rareEnemy,x:W+38,y,w:60,h:54,hp,max:hp,age:0,fire:1.45,
   speed:112,phase:0,flash:0,elite:false,slow:0,slowTime:0,burnLife:0,burnDps:0});
  nextRareEnemy=t+rand(120,145);
@@ -3032,7 +3023,7 @@ function startBoss(bazaarEncounter=false){
  starRoute=null;formation=null;arcadeFire=null;
  const i=mainBossOrder[bossCount%mainBossOrder.length],cycle=Math.floor(bossCount/mainBossOrder.length);
  const attackRate=i===1?1.5:1;
- boss=setupSegments({i,x:i===0&&bazaarEncounter?1050:830,y:270,w:150,h:146,hp:0,max:(90+cycle*30+i*15)*(1+threat*.2),age:0,fire:1.5/attackRate,warning:0,attackRate});
+ boss=setupSegments({i,x:i===0&&bazaarEncounter?1050:830,y:270,w:150,h:146,hp:0,max:(90+cycle*30+i*15)*(1+threat*.3),age:0,fire:1.5/attackRate,warning:0,attackRate});
  if(i===1||i>=7||(bazaarEncounter&&bossCount===0))boss.encounter={phase:1};
  stashBossPickups();
  sound('boss');bossCount++;nextBoss+=300;enemies=[];shots=[];notice=3;noticeText=bosses[i].toUpperCase();ring(830,270,'#ffd58b',130);
@@ -3053,7 +3044,7 @@ function leaveRuhr(){
  restoreBossPickups();spawn=2;notice=4;player.inv=2;
  noticeText=defeated?'BESIEGT · '+defeated.toUpperCase():'ZURÜCK IN DIE WOLKEN!';
 }
-function startRuhrBoss(){arcadeFire=null;sound('boss');const i=secretType===2?6:5;boss=setupSegments({i,x:830,y:270,w:150,h:146,max:(i===6?155:120)*(1+threat*.22),age:0,fire:1.5,warning:0,encounter:{phase:1}});stashBossPickups();enemies=[];shots=[];notice=3;noticeText=bosses[i].toUpperCase()}
+function startRuhrBoss(){arcadeFire=null;sound('boss');const i=secretType===2?6:5;boss=setupSegments({i,x:830,y:270,w:150,h:146,max:(i===6?155:120)*(1+threat*.33),age:0,fire:1.5,warning:0,encounter:{phase:1}});stashBossPickups();enemies=[];shots=[];notice=3;noticeText=bosses[i].toUpperCase()}
 function vizierGuard(part){return boss?.i===0&&boss.strike&&part.role===1&&part.hp>0}
 function directHitGuard(target,source,isBoss,x,y){
  const moved=source.stepX||source.stepY;
@@ -3384,14 +3375,14 @@ function updateBoss(dt){
  const impactPart=boss.parts.find(part=>part.hp>0&&partHit(player,boss,part));
  if(impactPart)hurt(strikeMovement&&strike.launched?'strike':'boss',boss.x+impactPart.aim[0],boss.y+impactPart.aim[1]);
 }
-function bossAimPoint(x,y,excluded,direction=1){
+function bossAimPoint(x,y,excluded){
  if(!boss)return null;
  let target=null,closest=Infinity;
  for(const part of boss.parts){
   if(part.hp<=0||excluded?.has(part))continue;
   const aimX=boss.x+part.aim[0],aimY=boss.y+part.aim[1];
   const distance=Math.hypot(aimX-x,aimY-y);
-  if((aimX-x)*direction>0&&distance<closest){
+  if(aimX>x&&distance<closest){
    target={x:aimX,y:aimY};
    closest=distance;
   }
@@ -3491,18 +3482,16 @@ function updateGameplay(dt){
    b.x=player.x+22+Math.cos(angle)*b.orbitRadius;
    b.y=player.y+Math.sin(angle)*b.orbitRadius;
   }
-  if(b.boomerangAt&&!b.returning&&!orbiting&&(b.age>=b.boomerangAt||b.returnContact))turnBoomerang(b);
   if(b.target)steerProjectile(b,rocketAim(b.target),12*homingStrength,dt);
   if(b.homing||b.seekRank){
-   const direction=b.boomerangAt&&b.returning?-1:1;
    let target=null,nearest=Infinity;
    for(const e of enemies){
     const dx=e.x-b.x;
-    if(e.hp<=0||!onPlayfield(e)||dx*direction<=0||e.x-e.w/2>=W||e.x+e.w/2<=0||e===b.returnContact||b.hit.has(e))continue;
+    if(e.hp<=0||!onPlayfield(e)||dx<=0||e.x-e.w/2>=W||e.x+e.w/2<=0||b.hit.has(e))continue;
     const dy=e.y-b.y,distance=dx*dx+dy*dy;
     if(distance<nearest){nearest=distance;target=e}
    }
-   steerProjectile(b,target||bossAimPoint(b.x,b.y,b.hit,direction),b.seekRank?cardValues.seekShot(b.seekRank):3*homingStrength,dt);
+   steerProjectile(b,target||bossAimPoint(b.x,b.y,b.hit),b.seekRank?cardValues.seekShot(b.seekRank):3*homingStrength,dt);
   }
   if(b.gravity)b.vy+=b.gravity*dt;
   if(b.returnAt&&b.age>b.returnAt&&!b.returning){b.returning=true;b.vx=-Math.abs(b.vx);b.hit.clear()}
@@ -3519,10 +3508,6 @@ function updateGameplay(dt){
    const edge=flightEdges(b.x),top=Math.min(80,edge.top+18),bottom=Math.max(510,edge.bottom-30);
    const wallTop=Math.max(top,edge.top+5),wallBottom=Math.min(bottom,edge.bottom-5);
    if(b.y<wallTop||b.y>wallBottom){b.y=clamp(b.y,wallTop,wallBottom);b.vy=-b.vy;b.bounces--;if(b.crust)bounceCrustFragment(b)}
-  }
-  if(b.returning&&b.returnContact){
-   const target=b.returnContact;
-   if(!(target.aim?boss&&partHit(b,boss,target):hit(b,target)))b.returnContact=null;
   }
   b.stepX=b.x-previousX;b.stepY=b.y-previousY;
 
@@ -3622,19 +3607,19 @@ function updateGameplay(dt){
  for(const beam of beams)if(updateBeam(beam,dt))break;
  const orbiters=activeOrbiters();
  for(const b of orbiters.length?bullets.concat(orbiters):bullets){
-  if(b.dead||b.returnContact&&!b.returning)continue;
+  if(b.dead)continue;
   const rocket=b.style==='rocket';
   if(rocket&&b.life<=0)continue;
   if(!rocket&&golden&&hit(b,golden)){score+=500;beginTransition('enter');break}
-  for(const e of enemies){if(e.hp<=0||e===b.returnContact||e.exited||b.hit.has(e)||!hit(b,e))continue;
+  for(const e of enemies){if(e.hp<=0||e.exited||b.hit.has(e)||!hit(b,e))continue;
    b.hit.add(e);e.lastCharged=!!(b.charged||b.sourceCharged);e.lastImpact=b.style;
    damageEnemy(e,modifyDirectHit(e,b.damage||1,b,false,b.x,b.y),b.x,b.y);
    if(!rocket)onHit(b,e,b.x,b.y);
    if(b.blast)splash(b);
-   if(finishProjectileHit(b,e))break;
+   if(finishProjectileHit(b))break;
   }
-  if(boss&&!b.dead&&(!b.returnContact||b.returning))for(const part of [...boss.parts]){
-   if(!boss)break;if(part.hp<=0||part===b.returnContact||b.hit.has(part)||!partHit(b,boss,part))continue;
+  if(boss&&!b.dead)for(const part of [...boss.parts]){
+   if(!boss)break;if(part.hp<=0||b.hit.has(part)||!partHit(b,boss,part))continue;
    b.hit.add(part);const amount=(b.damage||1)*(b.charged?.35:1)*(b.charged&&owns('Q8')?1.15:1);
    damagePart(part,modifyDirectHit(part,amount,b,true,b.x,b.y),b.x,b.y,b.bossFactor??1);
    if(!rocket){
@@ -3642,7 +3627,7 @@ function updateGameplay(dt){
     onHit(impact,part,b.x,b.y);b.fragmented=impact.fragmented;
    }
    if(b.cartridge==='fuseRocket')splash(b);
-   if(finishProjectileHit(b,part))break;
+   if(finishProjectileHit(b))break;
   }
  }
  if(state!=='playing')return;

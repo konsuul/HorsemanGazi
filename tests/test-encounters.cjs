@@ -55,6 +55,7 @@ globalThis.encounters = {
  prepare: () => { spawn = 999; drop = 999; xpNeeded = Infinity; player.autoCooldown = Infinity; player.inv = Infinity; },
  setSpawn: value => { spawn = value; },
  setShotBudget: value => { enemyShotBudget = value; },
+ setThreat: value => { threat = value; },
  setPatrolDelay: value => { blockerPatrolDelay = value; },
  allowContact: () => { player.inv = 0; },
  setRuhr: (type = 2) => { secret = true; secretType = type; },
@@ -655,23 +656,24 @@ for(const [phase,baseInterval] of [[1,2.5],[2,2.3]]){
  assert.ok(Math.abs(boss.fire*(1+threat*.12)*1.5-baseInterval)<1e-9);
 }
 testBossAttacks();
-for(const [index,id,baseHp] of [
+for(const pressure of [0,1])for(const [index,id,baseHp] of [
  [0,0,90],[1,1,105],[2,2,120],[3,3,135],[4,4,150],
  [5,7,195],[6,8,210],[0,5,120],[0,6,155]
 ]){
  setup(0,index);
+ game.setThreat(pressure);
  if(id===5||id===6){game.setRuhr(id===6?2:1);game.startRuhrBoss()}else game.startBoss();
  const {boss}=game.state();
  assert.equal(boss.i,id);
  const weight=boss.parts.reduce((sum,part)=>sum+(part.weight||1),0);
- const oldHp=baseHp*11.25*({0:.35,1:.39,6:.155}[id]||1);
+ const hpPool=baseHp*(1+pressure*(id===5||id===6?.33:.3))*11.25*({0:.35,1:.39,6:.155}[id]||1);
  for(const part of boss.parts){
-  const previousHp=Math.ceil(oldHp*(part.weight||1)/weight)*1.2;
-  assert.ok(Math.abs(part.hp-previousHp*(id===5?.6:1))<1e-9);
+  const segmentHp=Math.ceil(hpPool*(part.weight||1)/weight)*1.2;
+  assert.ok(Math.abs(part.hp-segmentHp*(id===5?.6:1))<1e-9);
  }
  assert.equal(boss.hp,boss.parts.reduce((sum,part)=>sum+part.hp,0));
 }
-console.log('OK: Segment-Lebenspunkte aller neun Bosse, inklusive 40 % Reduktion beim Schalke-Fan.');
+console.log('OK: Basis- und Bedrohungs-Lebenspunkte aller neun Bosse, inklusive 40 % Reduktion beim Schalke-Fan.');
 if(process.argv.includes('--boss-attacks'))process.exit(0);
 
 setup(67.99);

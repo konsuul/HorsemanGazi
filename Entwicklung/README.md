@@ -32,7 +32,7 @@ Nach dem letzten Herz zeigt **L / Y** die Trefferlupe. Klick, Esc oder B führen
 
 Gewertete Ergebnisse zeigen die bisherige Bestlaufzeit des Basisskills. Arcade und Zugabe haben eigene Bestzeiten.
 
-Vor jedem Run wählst du einen Basisskill. Der gewählte Angriff kehrt zurück, sobald ein Waffenwein ausläuft oder verbraucht ist. Solange passende Karten verfügbar sind, ist unter den Level-up-Karten mindestens eine Empfehlung für deinen Skill. Die Lichtlanze bietet Karten für Projektile wie Rückenwind, Harte Kruste und Billardkäse erst an, wenn der Build regelmäßig Projektile erzeugt, etwa durch Käsebruch oder eine Geschosspatrone. Bumerangkäse, Sprungkruste und reine Wein-Sonderangriffskarten stehen bei der Lichtlanze nicht zur Wahl. Im Auswahlmenü stehen die Talente, die deinen Basisskill zusätzlich verstärken.
+Vor jedem Run wählst du einen Basisskill. Der gewählte Angriff kehrt zurück, sobald ein Waffenwein ausläuft oder verbraucht ist. Solange passende Karten verfügbar sind, ist unter den Level-up-Karten mindestens eine Empfehlung für deinen Skill. Die Lichtlanze bietet Karten für Projektile wie Rückenwind, Harte Kruste und Billardkäse erst an, wenn der Build regelmäßig Projektile erzeugt, etwa durch Käsebruch oder eine Geschosspatrone. Sprungkruste und reine Wein-Sonderangriffskarten stehen bei der Lichtlanze nicht zur Wahl. Im Auswahlmenü stehen die Talente, die deinen Basisskill zusätzlich verstärken.
 
 | Basisskill | Spielweise |
 | --- | --- |
@@ -82,13 +82,12 @@ Das dauerhafte schwebende Objekt vor dem Pfert-Mund wurde entfernt. Ein automati
 
 ## Fortschritt und Geheimnisse
 
-Es gibt 46 Kartentypen einschließlich drei endlos wiederholbarer Verbesserungen. Doppelter Käse, Streuflug, Schlangenlinie, Spürnase und Käsebruch lassen sich beim Standardschuss und bei Wein-Sonderangriffen kombinieren. Spürnase lenkt auch das automatische Weinfeuer. Aktiver Wein übernimmt das Dauerfeuer bis zum Ablauf oder Verbrauch.
+Es gibt 45 Kartentypen einschließlich drei endlos wiederholbarer Verbesserungen. Doppelter Käse, Streuflug, Schlangenlinie, Spürnase und Käsebruch lassen sich beim Standardschuss und bei Wein-Sonderangriffen kombinieren. Spürnase lenkt auch das automatische Weinfeuer. Aktiver Wein übernimmt das Dauerfeuer bis zum Ablauf oder Verbrauch.
 
-- **Bumerangkäse** verbraucht auf dem Hinflug zuerst die zusätzlichen Durchschläge von Harte Kruste. Er kehrt beim nächsten Treffer oder nach einer Sekunde Flug um. Auf dem Rückweg verursacht er 55 % Schaden und kann Ziele erneut treffen. Gezielter Test: `node tests/test-game.cjs --boomerang`.
-- **Käsekarussell** lässt Geschosse eine Viertelsekunde auf einer Kreisbahn mit 114 Pixeln Radius um das Pfert fliegen. Danach fliegen sie in ihrem jeweiligen Abschusswinkel los und können sich schlängeln oder Ziele suchen. Die Lichtlanze zieht in der gleichen Zeit einen vollen Kreis mit 114 Pixeln Reichweite und feuert anschließend nach vorn. Doppelter Käse, Streuflug und Echos können zusätzliche rotierende Strahlen erzeugen. Jeder Strahl trifft ein Ziel höchstens einmal pro Abschuss.
+- **Käsekarussell** ergänzt den automatischen Angriff um eine dauerhaft kreisende Käsekugel im Radius von 96 Pixeln mit 55 % des Schussschadens. Der reguläre Angriff feuert weiter geradeaus.
 - **Sprungkruste** gibt dem Schuss einen zusätzlichen Abpraller. Beim ersten Abpraller entsteht ein Splitter mit 21 % Schaden, der Spürnase und Schlangenlinie übernimmt. Der Hauptschuss kann zusätzlich Käsebruch auslösen.
 
-Die drei Formen wirken auf den Standardschuss und seine Kartenkopien. Käsekarussell wirkt zusätzlich auf die Lichtlanze. Schnellgärung, Käsefondue und Fingerfertigkeit haben ein Viertel des normalen Ziehgewichts. Ab Minute 2 sind seltene Synergien mit passenden Grundkarten verfügbar. Ein gezogenes Angebot für Mondschmelze erscheint mit 25 % Wahrscheinlichkeit.
+Sprungkruste wirkt auf den Standardschuss und seine Kartenkopien. Käsekarussell ist auch für die Lichtlanze verfügbar. Schnellgärung, Käsefondue und Fingerfertigkeit haben ein Viertel des normalen Ziehgewichts. Ab Minute 2 sind seltene Synergien mit passenden Grundkarten verfügbar. Ein gezogenes Angebot für Mondschmelze erscheint mit 25 % Wahrscheinlichkeit.
 
 ### Seltene Synergien
 
@@ -106,7 +105,7 @@ Im Hauptspiel erscheint außerhalb von Bosskämpfen alle 45 bis 65 Sekunden eine
 - **Schutzschild** fängt zwei feindliche Geschosse innerhalb von acht Sekunden ab. Kontakt mit Gegnern bleibt gefährlich.
 - **Räumstrahl** bleibt vier Sekunden aktiv, schmilzt feindliche Geschosse entlang des Strahls und beschädigt das aktuell markierte Ziel. Klicke einen Gegner oder ein Bosssegment an oder wechsle mit E bzw. Y (PlayStation △) zum nächsten Ziel. Der Strahl wählt beim Einsammeln und nach einem Abschuss automatisch ein lebendes Ziel in der Nähe.
 
-Widerstandskraft und Angriffsdruck steigen schrittweise mit Zeit und Karten. Die Basarlaterne nimmt von ihrer gepanzerten Vorderseite 55 % des direkten Schadens. Beim Großwesir dämpft das markierte Segment **Arme & Gewand** direkten Schaden bei Vorwarnung und Vorstoß um 35 %. Elitegegner tragen ein goldenes Zeichen. Schnelle Abschussfolgen erhöhen die Punktekette.
+Widerstandskraft und Angriffsdruck steigen schrittweise mit Zeit und Karten. Seit 1.1.11 erhöht die gleiche Bedrohung die Lebenspunkte progressionsabhängiger Gegner stärker. Ihre Anfangswerte und ihr Angriffsverhalten gelten weiter. Die Basarlaterne nimmt von ihrer gepanzerten Vorderseite 55 % des direkten Schadens. Beim Großwesir dämpft das markierte Segment **Arme & Gewand** direkten Schaden bei Vorwarnung und Vorstoß um 35 %. Elitegegner tragen ein goldenes Zeichen. Schnelle Abschussfolgen erhöhen die Punktekette.
 
 Boss-Lebenspunkte richten sich nach Boss, Segment und Bedrohung. Ab 2:12 können in den fünf Hauptgebieten angekündigte Formationen einfliegen. Randpfeile zeigen 1,6 Sekunden lang Einflugseite und Höhe. Die Staffeln feuern zweimal in ihren festen Spuren. Wechsle beim Signal in eine freie Höhe. Während eines Bosskampfs, Portals oder einer Sternenpost wird eine fällige Formation übersprungen. Eine fällige Sternenpost wartet, bis die Staffel aus dem Spielfeld ist. [Berechnung der Boss-Lebenspunkte](ARCHITEKTUR.md#bosse-und-segment-lebenspunkte)
 

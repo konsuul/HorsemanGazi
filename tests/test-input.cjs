@@ -194,7 +194,7 @@ reset();a.setXp(a.get().xpNeeded);a.update(.01);events.keydown({code:'KeyD',repe
  const fillRanks=()=>{const {upgrades}=a.get();for(const card of a.cardDefs)upgrades[card.id]=Number.isFinite(card.max)?card.max:0;return upgrades};
  a.reset(a.baseSkills[3]);a.setRunTime(120);
  let upgrades=fillRanks();
- const incompatible=['velocity','pierce','ricochet','boomerang','bounceCrust','charge','blast','orbital','tempo','echo'];
+ const incompatible=['velocity','pierce','ricochet','bounceCrust','charge','blast','orbital','tempo','echo'];
  for(const id of [...incompatible,'spread','rear','breakShot','fork','fuseRocket','tideBell','cinderArc','iceSpindle',
   'sparkBobbin','pearlPod','moonHook','railSkip','anchorCore'])upgrades[id]=0;
  // Sonnenlanze allein liefert keine Projektile. Prüfe den Ziehbereich mit festen Werten.
@@ -207,7 +207,7 @@ reset();a.setXp(a.get().xpNeeded);a.update(.01);events.keydown({code:'KeyD',repe
   }
  }finally{Math.random=random}
  a.reset(a.baseSkills[3]);a.setRunTime(120);upgrades=fillRanks();
- Object.assign(upgrades,{pierce:0,velocity:0,ricochet:0,boomerang:0,bounceCrust:0,echo:0,orbital:0});
+ Object.assign(upgrades,{pierce:0,velocity:0,ricochet:0,bounceCrust:0,echo:0,orbital:0});
  a.offerCards();
  assert.deepEqual(Array.from(a.get().choices,c=>c.id).sort(),['pierce','ricochet','velocity'],'Mit eigenen Projektilen zählen Projektilkarten zum Build');
  a.reset(a.baseSkills[3]);a.setRunTime(120);fillRanks();a.offerCards();

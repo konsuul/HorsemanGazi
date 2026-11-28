@@ -12,6 +12,8 @@ Jeder Punkt hat eine feste ID direkt über seinem Eintrag. IDs beim Ergänzen, V
 - **3.2.1.** Das stehenbleibende, abgedunkelte Segment des Großwesirs ist im Kampf noch visuell abzunehmen.
 - **3.3 und 3.3.1.** Ein direkter Nachweis für die Manöver und die Lesbarkeit der beiden Marker im Kampf fehlt.
 
+- **3.6 und 3.7.** Die gezielten automatisierten Prüfungen sind lokal bestanden. Die Abnahme der neuen HP-Kurve über eine vollständige Runde und der GitHub-Prüflauf stehen aus.
+
 ## Vorschläge von Konsuul
 
 ### Stage 1 · Gegner und Basar
@@ -19,6 +21,10 @@ Jeder Punkt hat eine feste ID direkt über seinem Eintrag. IDs beim Ergänzen, V
 #### 1.4
 
 - [ ] **Sichtbare Höhlengabel für Sternenrahmen und Traubenboss.** Zwei früh erkennbare Tunnel ersetzen die bisherige Gabelanzeige. Oben wartet der Traubenboss, unten bleiben Sternenrahmen und EP-Belohnung. Vor dem Einflug bleibt die Spurwahl frei. Ab Beginn der mittleren Felswand verhindert die sichtbare, mit der Kollision deckungsgleiche Geometrie jeden Spurwechsel. Späte oder mittige Anflüge bleiben ohne Blockade lösbar. 16-Bit-Stil und Kamera aus 1.3 übernehmen. Die vorhandenen Eingaben bleiben erhalten und das Spielfeld bleibt textfrei.
+
+#### 1.5
+
+- [ ] **Verpflichtende Präzisionspassage.** Ein rund 30 Sekunden langer Abschnitt soll ohne Gegner und Beute auskommen. Die freie Spur soll ungefähr drei Pfert-Höhen breit sein und mit der vorhandenen Steuerung durchflogen werden.
 
 ### Stage 2 · Pferteranch
 
@@ -37,6 +43,12 @@ Stage 1 bleibt als manueller Pfert-Run spielbar. Stage 2 baut darauf auf: **Eier
 - [ ] **Zusammenspiel und Balancing.** Regulären Lauf ab Minute 30, Verteilung der Eier, Brut über mehrere Runs, beide Missionswege und den Weg zur Fame-Schwelle testen. Kein Pflichtgrind durch ein einzelnes seltenes Ei. Erfolgsmaßstab: frühe sichtbare Ranch-Fortschritte, später echte Berufswahl und weiterhin fordernde manuelle Missionen. Die vollständige Balanceprüfung bis zur Fame-Schwelle ist offen.
 
 ## Vorschläge vom Dot
+
+### Stage 1 · Entwurf zur Präzisionspassage
+
+##### 1.5.1
+
+- [ ] **Bosporus-Hafenschleuse.** Ein Vorschlag für 1.5 ist eine osmanische Hafenschleuse mit früh erkennbaren, wechselnden Kurven und fairen Übergängen. Ufer, Anlegerelemente und Mauern folgen dem verbindlichen 16-Bit-Stil und zeigen den tatsächlichen Flugkorridor. Es bleiben die vorhandenen Tasten.
 
 ### Stage 2 · Systementwürfe zur Pferteranch
 

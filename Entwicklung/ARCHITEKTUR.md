@@ -1,6 +1,6 @@
 # Pfert – Spielarchitektur
 
-Stand der Einzelspieler-Implementierung in Version 1.1.8. Die Formeln beziehen sich auf Spielzeit in Sekunden, Positionen in Canvas-Pixeln und intern ungerundete Schadenswerte. Die [Spielanleitung](README.md) beschreibt die Bedienung. Anforderungen und offene Balancefragen stehen in der [Roadmap](ROADMAP.md).
+Stand der Einzelspieler-Implementierung in Version 1.1.11. Die Formeln beziehen sich auf Spielzeit in Sekunden, Positionen in Canvas-Pixeln und intern ungerundete Schadenswerte. Die [Spielanleitung](README.md) beschreibt die Bedienung. Anforderungen und offene Balancefragen stehen in der [Roadmap](ROADMAP.md).
 
 ## Einstiegspunkte
 
@@ -54,13 +54,13 @@ Ziel = min(4,5, t / 440 + 0,055 × (alle Kartenränge − komfort)
                      + 0,5 × synergien + (Wein aktiv ? 0,1 : 0))
 threat += (Ziel − threat) × min(1, dt × 0,25)
 
-Standardgegner-HP = round(Typbasis × (1 + threat × 0,6) × (Elite ? 1,4 : 1))
+Standardgegner-HP = round(Typbasis × (1 + threat × 0,9) × (Elite ? 1,4 : 1))
                   × (Elite ? 1 : 0,9)
 Typbasis nach Index 0–9 = [2, 3, 4, 5, 4, 6, 6, 9, 9, 14]
 Elite-Chance = t > 120 ? min(0,22, 0,06 + t / 4500) : 0
 ```
 
-Seltene Gegner haben `8 × (1 + threat × 0,6)` HP. Der reguläre Feuerabstand sinkt mit dem Faktor `1 / (1 + threat × 0,16)` und bei Eliten zusätzlich mit `1 / 1,12`. Der Feuertimer normaler Gegner einschließlich Eliten und Einführungswellen läuft mit Faktor 0,7: dadurch entstehen langfristig 30 % weniger Projektile, bei unveränderten Salven. Das gilt bereits für den ersten Schuss; ein bisheriger Abstand von 2 s dauert nun rund 2,86 s. Die Zielposition wird weiterhin 0,55 s vor dem Schuss gespeichert. Formationen, Maschinen, rückwärtige Gegner, Blocker und seltene Gegner behalten ihre bisherigen Feuertimer; Bosse bleiben unverändert.
+Seltene Gegner haben `8 × (1 + threat × 0,9)` HP. Teppichblocker und Blockerpatrouillen nutzen denselben Bedrohungsfaktor auf ihre Basis-HP und runden anschließend auf die nächste ganze Zahl. Gegner mit festen HP aus Begegnungsskripten behalten ihre festen Werte. Der reguläre Feuerabstand sinkt mit dem Faktor `1 / (1 + threat × 0,16)` und bei Eliten zusätzlich mit `1 / 1,12`. Der Feuertimer normaler Gegner einschließlich Eliten und Einführungswellen läuft mit Faktor 0,7: dadurch entstehen langfristig 30 % weniger Projektile, bei unveränderten Salven. Das gilt bereits für den ersten Schuss; ein bisheriger Abstand von 2 s dauert nun rund 2,86 s. Die Zielposition wird weiterhin 0,55 s vor dem Schuss gespeichert. Formationen, Maschinen, rückwärtige Gegner, Blocker und seltene Gegner behalten ihre bisherigen Feuertimer. Die Feuerintervalle der Bosse gelten weiter.
 
 [Wellen und Spawns](../Pfert/game.js#L1694) · [Standardgegner](../Pfert/game.js#L1779) · [Bedrohung](../Pfert/game.js#L2718)
 
@@ -86,8 +86,8 @@ Hauptbosse sind erstmals ab 5:00 und danach im Raster von 300 s Hauptspielzeit f
 
 ```text
 Zyklus = floor(bossCount / 7) vor dem Start
-Hauptboss-Rohwert = (90 + Zyklus × 30 + Boss-ID × 15) × (1 + threat × 0,2)
-Ruhrpott-Rohwert  = (Fan ? 120 : 155) × (1 + threat × 0,22)
+Hauptboss-Rohwert = (90 + Zyklus × 30 + Boss-ID × 15) × (1 + threat × 0,3)
+Ruhrpott-Rohwert  = (Fan ? 120 : 155) × (1 + threat × 0,33)
 Kalibrierung     = { Großwesir: 0,35, Sultan: 0,39, Horst: 0,155 }, sonst 1
 HP-Topf          = Rohwert × 12,5 × 0,9 × Kalibrierung
 Segment-HP       = ceil(HP-Topf × Segmentgewicht / Summe der Gewichte)
@@ -95,7 +95,7 @@ Segment-HP       = ceil(HP-Topf × Segmentgewicht / Summe der Gewichte)
 Boss-HP          = Summe aller Segment-HP
 ```
 
-Die Aufrundung erfolgt pro Segment vor den letzten Multiplikatoren. Beispiel Großwesir im ersten Zyklus bei `threat = 1`: Rohwert 108, HP-Topf 425,25, Segmente 129,6 / 156 / 72 / 84 / 72, zusammen 513,6 HP. Der Wert `boss.max` wird beim Aufbau vom Rohwert zur Summe der Segment-Maxima. Änderungen an Segmentgewichten oder Segmentzahl beeinflussen auch die Rundung und damit die Summe.
+Die Aufrundung erfolgt pro Segment vor den letzten Multiplikatoren. Beispiel Großwesir im ersten Zyklus bei `threat = 1`: Rohwert 117, HP-Topf 460,6875, Segmente 140,4 / 168 / 78 / 91,2 / 78, zusammen 555,6 HP. Der Wert `boss.max` wird beim Aufbau vom Rohwert zur Summe der Segment-Maxima. Änderungen an Segmentgewichten oder Segmentzahl beeinflussen auch die Rundung und damit die Summe.
 
 `PfertArt.bossLayout` liefert lokale Polygone, Zielpunkte `aim`, Rollen und Gewichte. `setupSegments` ergänzt Kollisionsgrenzen und HP. `partHit` prüft Kanten und Innenraum gegen das Trefferrechteck, bei gedrehten Strahlen in dessen lokalem Koordinatensystem. Zerstörte Segmente können weder feuern noch Kontakt- oder Schusstreffer auslösen. Das letzte zerstörte Segment beendet den Kampf. Beim Start werden Flaschen zwischengespeichert und normale Gegner und Feindgeschosse entfernt. Nach dem Sieg kehren die Flaschen zurück, im Ruhrpott startet zusätzlich der Rückübergang.
 
@@ -134,7 +134,7 @@ S1 gibt ×1,06. Käserausch gibt aktiv ×1,35 vor weiteren Talenten, Q10 im Raus
 | Spielerprojektil | `addBullet` startet bei `player.x + 28 − offset, player.y − 2`. Geschwindigkeit `(geladen ? 650 + 170 × power : 470)`, bei schnellen Nadeln zusätzlich 260. Die Winkelkomponenten werden mit `1 + 0,12 × Rückenwind` multipliziert. Grundkantenlänge `(geladen ? 22 + 18 × power : Standardschuss ? 14 : 11) × (1 + 0,12 × Große Portion) × sqrt(scale)`. Standardlebensdauer 3,5 s. Waffenmuster und Talente verändern die Werte danach. |
 | Zusatzschüsse | `extraShotScale` verteilt maximal sechs Plätze mit 48 / 48 / 34 / 34 / 22 / 22 % Stärke. Doppelter Käse belegt die ersten Plätze und setzt zusätzlich ×0,48 an. Streuflug belegt zwei weitere Plätze je Rang. Bei Eisfächer ohne Wein kommen passende Talente hinzu. Für andere Skills und Wein-Sonderangriffe gilt vor weiteren Effekten ×0,85 auf die Platzwerte. Zusätzliche Eisfächer-Schüsse aus Doppelter Käse starten damit bei je 23,04 % Grundstärke. Rückendeckung verwendet `2,4 × Rang` (Rang 1 mit 240 %, Rang 4 mit 960 % der Grundstärke). |
 | Flug und Kollision | `updateGameplay` bewegt die Geschosse mit `vx × dt` und `vy × dt`. Waffen können Gravitation, Wellenwachstum, Orbit, Rückflug oder Vortexpulse hinzufügen. Spürnase lenkt zum nächsten sichtbaren, noch ungetroffenen Gegner in Flugrichtung, sonst zu einem lebenden Bosssegment. Schlangenlinie addiert eine Sinusverschiebung. Spielerprojektil und regulärer Gegner kollidieren über achsenparallele Rechtecke, Bosse über ihre Segmentpolygone. |
-| Durchschlag und Kartenformen | `hit` am Projektil ist eine Zielmenge gegen Mehrfachtreffer. `remaining` aus Harte Kruste zählt zusätzliche Ziele, `pierce` erlaubt fortlaufenden Durchschlag. Bumerangkäse dreht nach dem letzten erlaubten Treffer oder einer Sekunde freiem Flug um, setzt die Zielmenge zurück und senkt den Schaden auf 55 %. Sprungkruste fügt einen Abpraller bei y = 80 bzw. 510 hinzu und erzeugt beim ersten Abpraller einen Splitter mit 21 % Schaden. |
+| Durchschlag und Kartenformen | `hit` am Projektil ist eine Zielmenge gegen Mehrfachtreffer. `remaining` aus Harte Kruste zählt zusätzliche Ziele, `pierce` erlaubt fortlaufenden Durchschlag. Bumerangkäse ist aus der Kartenauswahl entfernt. Der historische Kartencode AH bleibt reserviert. Mondhaken und Merlot behalten ihren eigenen zeitgesteuerten Rückflug. Sprungkruste fügt einen Abpraller bei y = 80 bzw. 510 hinzu und erzeugt beim ersten Abpraller einen Splitter mit 21 % Schaden. |
 | Lichtlanze und Weinlaser | `updateBeam` bindet den Ursprung an die aktuelle Pfert-Position. `traceBeam` prüft alle Ziele entlang des Strahls. Die Lichtlanze trifft einmal pro Impuls, bei suchenden oder schlängelnden Impulsen sichert eine Zielmenge einen Treffer pro Ziel. Port- und Tokaj-Laser treffen bei aktivem Strahl im Abstand von 0,12 s. |
 | Umlaufgeschosse | Käsekarussell ergänzt den automatischen Angriff um eine Kugel im Radius 96 px mit 55 % seines Schadens. Mondorbit (Muskat) feuert geradeaus und ergänzt zwei um 180° versetzte Monde im Radius 46 px mit je 45 % des Schussschadens bis zum Weinende. Der gerade Schuss nutzt den automatischen Mondorbit-Balancefaktor 1,875 und zielt auf rund 6,2 Schaden/s am einzelnen Ziel außerhalb der Umlaufbahn. Der Sonderangriff behält drei abfliegende Monde. Jedes bleibende Geschoss trifft je Ziel einmal pro 0,65-s-Umlauf. Die Umläufer teilen sich den Treffercode mit den Projektilen und liegen außerhalb des 360er-Pools. |
 | Feindprojektile | `hostileProjectile` skaliert die vorgegebene Startgeschwindigkeit mit `1,3 × 1,1 × (1 + threat × 0,075)` und die Gravitation mit `1,3 × 1,1`. `emitHostileShot` dosiert Gegnerprojektile über ein 3/4-Budget und ergänzt jeden vierten aufgenommenen Boss-Schuss um eine Variante. `projectile` versucht außerdem bei jedem fünften bewegten Aufruf ein Zusatzgeschoss. Minen und Splitter können zeitgesteuert zerplatzen. Boss-Fußbälle enden nach fünf Abprallern. |
@@ -227,6 +227,8 @@ Pfeiltasten sowie Stick oder Steuerkreuz bewegen das Pfert und navigieren durch 
 Künftige Features, Modi und Roadmap-Ideen müssen mit dieser Belegung vollständig bedienbar sein. Verwende Richtungseingaben für Auswahl und Bewegung und die vorhandene Bestätigungsaktion für die Auswahl. Zusätzliche Pflicht-Eingaben und alternative oder modusspezifische Steuerschemata sind ausgeschlossen. Bestehende optionale Eingaben und Barrierefreiheitsfunktionen bleiben erhalten.
 
 ## Änderungen vorbereiten
+
+Vor jeder Änderung die einschlägigen Markdown-Dateien unter Entwicklung lesen und als verbindlich befolgen. Dazu gehören diese Architektur, ARTWORK.md, ROADMAP.md und die betroffene Bedien- oder Kartendokumentation. Die betroffenen Dokumente und den Roadmap-Status im selben Änderungspaket aktualisieren.
 
 1. Bei einer neuen Regel zuerst in der [Roadmap](ROADMAP.md) den gewünschten Effekt und die betroffenen Fälle festhalten. Für Zahlenänderungen Startwert, Multiplikatoren, Rundung und mindestens einen konkreten Zielwert angeben. Bei Bossen zusätzlich Boss-ID, Segment und Vergleichs-Bedrohung festlegen.
 2. Den zuständigen Einstiegspunkt in diesem Dokument verwenden. Für eine Schadensänderung getrennt Abschuss und Treffer prüfen, für einen Boss neben den HP auch Teilegeometrie, Feuermuster und Belohnungen. Für eine neue Karte gehören Angebot, Ranggrenze, Texte und tatsächliche Wirkung zusammen.

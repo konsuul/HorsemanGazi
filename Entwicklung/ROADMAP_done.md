@@ -50,6 +50,14 @@
 
 - [x] **Variante: Schild-Stürmer am Dachfirst.** Der Gegner kündigt den Ansturm sichtbar an und legt sich dann auf seine Spur fest. Pfert lockt ihn auf seine Flughöhe und wechselt am Dachfirst die Spur. Nur wenn der festgelegte Ansturm kontaktfrei vorbeigeht, wird der optionale Schutzschild für den laufenden Run freigegeben. Ein Abschuss allein löst diesen Bonus nicht aus. Damit reichen automatisches Zielen und Feuern für die Zusatzbelohnung nicht aus; die vorhandenen Schusshilfen und der Käserausch bleiben wirksam. Sichere Ausweichroute ohne Pflichtmanöver offenlassen. Baut auf 1.3 und dem Flugprofil sowie dem Schild-Drop aus 3.3 auf; eine Basarwelle genügt für den ersten Entwurf. Kein Menschennachweis und keine neue Eingabe. Der Dachfirst wechselt mit der Käsekiste. Für den Schild muss Pfert nach Festlegung der Spur kontaktfrei ausweichen. Der Dachfirst zeigt gestufte Dachziegel und einen Mosaikfries.
 
+#### 3.6
+
+- [x] **Progressionsbedingtes Gegnerleben stärker ansteigen lassen.** Die bestehenden Bedrohungskoeffizienten wurden um den Faktor 1,5 erhöht. Standardgegner, Eliten, Blocker, Blockerpatrouillen und seltene Gegner nutzen 0,9 statt 0,6. Hauptbosse nutzen 0,30 statt 0,20 und Ruhrpott-Bosse 0,33 statt 0,22. Basiswerte, Angriffsverhalten und Rundung gelten weiter. Die vorhandenen Spiel- und Boss-Tests prüfen die Standardformel und sämtliche Bosssegmente bei Bedrohung 0 und 1.
+
+#### 3.7
+
+- [x] **Bumerangkäse entfernen.** Die Karte und ihr Rückflug sind entfernt. AH bleibt reserviert. Standardschüsse, Durchschläge, Abpraller und die eigenen Rückflug-Effekte von Mondhaken und Merlot gelten weiter. Der bestehende Prüfaufruf unter `--boomerang` prüft den Kartenpool und den Vorwärtsflug. Spiel- und Eingabetests prüfen die verbleibenden Formen.
+
 ## Umgebungsgefahren, Pause und Kampf · 27.11.2026
 
 - [x] **Umgebungsgefahren.** Ab 2:49 erscheinen zwei bis drei angekündigte Wellen pro Begegnung. Arkadenfeuer, Fallgitter, Kreuzfeuer, Flutkammer und Palastgitter nutzen horizontale, vertikale oder wechselnde freie Spuren. Der Hintergrund graut während der Begegnung aus. `test-encounters.cjs` und `test-readability.cjs` haben Warnzeit, Pause, Treffergrenzen, Punkte, Ausschluss paralleler Begegnungen und die Rendergrenzen bestanden.

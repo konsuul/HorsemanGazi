@@ -73,27 +73,29 @@ function testSeekingAfterHit(){
 testSeekingAfterHit();
 if(process.argv.includes('--boomerang')){
  reset();
- a.get().upgrades.boomerang=1;
+ assert.ok(a.cardDefs.every(card=>card.id!=='boomerang'),'Bumerangkäse gehört zu keinem Kartenpool');
+ a.offerCards();
+ assert.ok(a.get().choices.every(card=>card.id!=='boomerang'));
+ reset();
  a.get().upgrades.pierce=2;
  shoot();
  const [shot]=a.get().bullets;
- const outbound=shot.damage;
+ const damage=shot.damage;
  const targets=[300,400,500].map(x=>placeTarget(x,268));
- for(const [index,target] of targets.entries()){
+ for(const target of targets){
   shot.x=target.x;
   a.update(.01);
-  assert.equal(target.hp,100-outbound);
-  assert.equal(shot.returning,undefined);
-  assert.equal(shot.returnContact,index===2?target:undefined);
+  assert.equal(target.hp,100-damage);
+  assert.ok(shot.vx>0&&shot.damage===damage,'Standardschuss fliegt mit unverändertem Schaden vorwärts');
  }
- a.update(.01);
- assert.ok(shot.returning&&shot.vx<0);
- assert.equal(shot.damage,outbound*.55);
- assert.equal(targets[2].hp,100-outbound);
- shot.x=targets[1].x;
- a.update(.01);
- assert.equal(targets[1].hp,100-outbound-shot.damage);
- console.log('OK: Bumerang durchschlägt zwei Ziele vor der Umkehr und trifft auf dem Rückflug erneut.');
+ assert.ok(!a.get().bullets.includes(shot),'Nach dem letzten Durchschlag endet der Schuss');
+ reset();shoot();
+ const [freeShot]=a.get().bullets;
+ const initialX=freeShot.x,initialDamage=freeShot.damage;
+ for(let i=0;i<22;i++)a.update(.05);
+ assert.ok(a.get().bullets.includes(freeShot)&&freeShot.x>initialX&&freeShot.vx>0);
+ assert.equal(freeShot.damage,initialDamage);
+ console.log('OK: Bumerangkäse fehlt im Kartenpool. Standardschuss fliegt vorwärts und behält seine Durchschläge.');
  process.exit(0);
 }
 reset();shoot();
@@ -324,7 +326,7 @@ reset();for(const card of a.cardDefs)if(!card.repeatable)a.get().upgrades[card.i
 reset();let targetPickup={x:190,y:270,w:30,h:42,i:1};a.get().pickups.push(targetPickup);a.update(.05);assert.ok(targetPickup.x<185,'Flaschen werden in Reichweite angesaugt');
 
 // New weapon pickups and both tap/charge variants.
-assert.equal(a.cardDefs.length,46,'Kartenkatalog mit zehn nachladenden Patronen');
+assert.equal(a.cardDefs.length,45,'Kartenkatalog mit zehn nachladenden Patronen');
 for(let i=6;i<16;i++){
  reset();let q=a.get();q.pickups.push({x:135,y:270,w:30,h:42,i});a.update(.01);assert.equal(a.get().player.weapon,i);assert.ok(a.get().player.effects[i]>0);shoot();q=a.get();assert.ok(q.bullets.length||q.beams.length,'Mutator feuert '+i);a.render();
  reset();a.get().player.weapon=i;a.get().player.effects[i]=18;shoot(1);q=a.get();assert.ok(q.bullets.some(b=>b.charged)||q.beams.some(b=>b.charged),'Ladevariante '+i);a.render();
@@ -372,24 +374,18 @@ for(const [special,radius] of [[0,120],[1,188]]){
 }
 {
  reset();const {upgrades,player}=a.get();
- Object.assign(upgrades,{carousel:1,boomerang:1,bounceCrust:1,fanShot:1,snakeShot:1,seekShot:1});
+ Object.assign(upgrades,{carousel:1,bounceCrust:1,fanShot:1,snakeShot:1,seekShot:1});
  shoot();const [main]=a.get().bullets;
  const orb=player.orbiters[0];
  a.update(.05);
  assert.ok(main.x>player.x+46&&main.vx>0,'Der Standardschuss fliegt sofort aus');
  assert.ok(Math.abs(Math.hypot(orb.x-player.x,orb.y-player.y)-96)<1e-9);
- assert.equal(main.boomerangAt,1);
  const outbound=main.damage;
- for(let i=0;i<10;i++)a.update(.05);
- assert.ok(!main.returning&&main.vx>0,'Nach einer halben Sekunde fliegt der Bumerang noch auswärts');
- for(let i=0;i<10;i++)a.update(.05);
- assert.ok(main.returning&&main.vx<0);
- assert.equal(main.damage,outbound*.55);
  for(let i=0;i<80;i++)a.update(.05);
  assert.equal(player.orbiters[0],orb,'Das Käsekarussell bleibt über die Projektil-Lebensdauer hinaus aktiv');
  player.weapon=1;player.effects[1]=18;
  a.get().bullets.length=0;shoot();shoot(1);
- assert.ok(a.get().bullets.every(b=>!b.boomerangAt&&!b.crust),'Wein-Dauerfeuer und Sonderangriffe behalten ihre Formen');
+ assert.ok(a.get().bullets.every(b=>!b.crust),'Wein-Dauerfeuer und Sonderangriffe behalten ihre Formen');
  player.effects[1]=0;
  const projectiles=a.get().bullets;
  while(projectiles.length<360)projectiles.push(bullet(700,100));
@@ -413,13 +409,13 @@ for(const [special,radius] of [[0,120],[1,188]]){
  assert.equal(player.orbiters.length,0,'Die Muskat-Monde enden mit dem Wein');
 }
 {
- reset();const {upgrades}=a.get();Object.assign(upgrades,{boomerang:1,bounceCrust:1,ricochet:2,seekShot:1,snakeShot:1,breakShot:1});
+ reset();const {upgrades}=a.get();Object.assign(upgrades,{bounceCrust:1,ricochet:2,seekShot:1,snakeShot:1,breakShot:1});
  shoot();const [main]=a.get().bullets;
  main.y=74;main.vy=-400;
  a.update(.05);
  const [edgeSplit]=a.get().bullets.filter(b=>b.generation===1);
  assert.ok(edgeSplit&&edgeSplit.damage===main.damage*.21&&edgeSplit.seekRank===1&&edgeSplit.snakeRank===1);
- assert.ok(!edgeSplit.boomerangAt&&!edgeSplit.crust&&!edgeSplit.bounces);
+ assert.ok(!edgeSplit.crust&&!edgeSplit.bounces);
  main.y=515;main.vy=100;
  a.update(.05);
  assert.equal(a.get().bullets.filter(b=>b.generation===1).length,1,'nur der erste Abpraller splittert');
@@ -428,14 +424,7 @@ for(const [special,radius] of [[0,120],[1,188]]){
  a.update(.02);
  assert.equal(target.hp,100-main.damage);
  assert.equal(a.get().bullets.filter(b=>b.generation===1).length,3,'Käsebruch bleibt nach dem Sprung verfügbar');
- a.update(.05);
- assert.ok(main.returning,'Treffer löst den Rückflug vor Ablauf aus');
- const afterOutbound=target.hp;
- a.update(.05);
- assert.equal(main.returnContact,null,'vor einem erneuten Treffer muss der Schuss das Ziel verlassen');
- target.x=main.x-45;target.y=main.y;
- a.update(.05);a.update(.05);
- assert.ok(Math.abs(target.hp-(afterOutbound-main.damage))<1e-9,'ein erneuter Treffer auf dem Rückweg');
+ assert.ok(!a.get().bullets.includes(main),'Standardschuss endet beim Treffer');
 }
 function collectFieldPickup(i){
  const {player,pickups}=a.get();
@@ -601,7 +590,15 @@ reset();a.get().upgrades.execute=1;e=placeTarget(400,268);e.hp=30;shoot();a.get(
  assert.deepEqual([dart.vx,dart.vy],velocity);
 }
 reset();a.enemy(9);e=a.get().enemies[0];e.x=700;e.fire=0;a.update(.01);let lob=a.get().shots[0],initialVy=lob.vy;a.update(.1);assert.ok(lob.vy>initialVy);
-reset();a.setTime(300);for(const card of a.cardDefs)if(!card.repeatable)a.get().upgrades[card.id]=2;a.update(1);a.enemy(0);assert.ok(a.get().enemies[0].max>2,'Schwierigkeit wächst mit Zeit und Karten');
+{
+ reset();a.setTime(300);
+ for(const card of a.cardDefs)if(!card.repeatable)a.get().upgrades[card.id]=2;
+ a.update(1);
+ const unit=a.enemy(0);
+ const {threat}=a.get();
+ assert.ok(threat>0);
+ assert.equal(unit.max,Math.round(2*(1+threat*.9)*(unit.elite?1.4:1))*(unit.elite?1:.9));
+}
 // Minute 14 takes the distinct second route and preserves the main schedule.
 reset();a.setFirstSeen(true);a.setTime(839.99);a.setNextBoss(900);a.update(.02);q=a.get();assert.equal(q.golden.kind,2,'Grubenlampe bei Minute 14');q.golden.x=500;q.golden.y=270;q.bullets.push(bullet(500,270));a.update(.01);finishTransition();assert.equal(a.get().secretType,2);const returnTime=a.get().t;a.setSecretTime(59.99);a.update(.02);assert.equal(a.get().boss.i,6);a.render();defeatBoss();finishTransition();assert.equal(a.get().secret,false);assert.equal(a.get().nextBoss,900);assert.equal(a.get().t,returnTime);a.update(.01);assert.equal(a.get().golden,null,'zweiter Zugang erscheint nur einmal');
 reset();a.setFirstSeen(true);a.setTime(839.99);a.setNextBoss(900);a.update(.02);a.get().golden.x=500;a.get().golden.y=268;a.get().player.weapon=3;a.get().player.effects[3]=18;shoot();a.update(.01);finishTransition();assert.equal(a.get().secretType,2,'Laser kann Grubenlampe treffen');
