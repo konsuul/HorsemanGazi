@@ -99,6 +99,8 @@ Sprungkruste wirkt auf den Standardschuss und seine Kartenkopien. Käsekarussell
 
 Käsereifung multipliziert den Schaden je Rang mit 1,12. Die Boni wirken zusammen; der Angriffsdruck reagiert zeitversetzt auf starke Synergie-Builds. Treffer-, Klang-, Partikel- und Projektillimits halten die Darstellung begrenzt.
 
+Bei 1:34 beginnt der erste 30-sekündige Präzisionsflug. Jeweils nach drei weiteren Hauptspielminuten ist der nächste fällig. Die Strecken wechseln zwischen Hafenslalom, Steigflug in Etappen, Sturzflug mit Abfangen und tiefen sowie hohen Etagen. Laufende Sonderbegegnungen haben Vorrang. Nach jedem Korridor setzt die Hauptrunde mit ihren Begegnungen und Funden fort.
+
 Im Hauptspiel erscheint außerhalb von Bosskämpfen alle 45 bis 65 Sekunden eines von drei Power-ups. Alle drei kommen pro Durchgang in gemischter Reihenfolge vor.
 
 - **Suchraketen** füllen auf fünf kreisende Raketen auf. Sie sind doppelt so breit und hoch und besitzen eine Raketensilhouette mit Spitze und Heckflossen. Jede Rakete verursacht vor weiteren Boni das Sechsfache des Standardschadens. Sobald ein sichtbarer Gegner oder ein lebendes Bosssegment höchstens 200 Pixel entfernt ist, startet eine Rakete. Zwischen Starts liegen mindestens 0,6 Sekunden. Ladungen bleiben bei Gebietswechseln erhalten.
@@ -124,6 +126,8 @@ Nach dem Spielende siehst du deine Stufe, Abschüsse, Boss-Siege, beste Käseket
 Bei Herzverlust leuchtet der Spielfeldrand kurz rot. Mit der Systemeinstellung „Bewegung reduzieren“ entfallen Bildwackeln und das Randblinken. Beim Ruhrpott-Portal blenden die Schauplätze aus und wieder ein.
 
 Das Game Over wählt einen spöttischen Roast und einen motivierenden Nachsatz. Zwei aufeinanderfolgende Runden erhalten nicht denselben Roast.
+
+In der Pferteranch öffnet sich der Zugang zu Stage 3 bei mindestens 100 Fame, drei ausgebildeten Pfohlen und zwei vertretenen Berufen. Wähle ihn mit Richtung und Enter oder der Controller-Bestätigung. Vom Zugang aus kannst du zur Ranch zurückkehren. Die Spielinhalte für Stage 3 stehen aus.
 
 ## Ausrüstung im Run
 

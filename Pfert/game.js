@@ -46,7 +46,36 @@ const caveProfile=[
  [244,94,511,254,344],[350,105,505,239,332],[474,84,524,255,326],
  [550,62,540,291,291]
 ];
+const precisionStart=94,precisionInterval=180,precisionDuration=30,precisionSpeed=145,precisionGap=140;
+// Keep the same lead-in and 140 px clearance (roughly three rendered horse sprites).
+const precisionDistances=[1340,1680,2020,2370,2720,3090,3450,3820,4110];
+const precisionRoutes=[
+ {scene:3,heights:[280,160,240,400,318,155,237,409,305]}, // Harbour slalom
+ {scene:2,heights:[420,420,340,340,245,245,150,150,205]}, // Staged climb
+ {scene:1,heights:[165,165,300,430,430,385,240,160,245]}, // Dive and pull-up
+ {scene:4,heights:[220,220,370,370,370,180,180,330,330]} // Long low and high traverses
+].map(({scene,heights})=>({
+ scene,
+ profile:[
+  ...[0,330,660,980].map(x=>({x,top:62,bottom:H})),
+  ...precisionDistances.map((x,i)=>({x,top:heights[i]-precisionGap/2,bottom:heights[i]+precisionGap/2})),
+  {x:precisionDuration*precisionSpeed,top:62,bottom:H}
+ ]
+}));
 let cameraY=0,starCave=null;
+let precisionFlight=null,nextPrecisionAt=precisionStart,precisionQueued=false,precisionRouteIndex=0;
+function inPrecisionFlight(){return precisionFlight!==null}
+function precisionEdges(profile,x){
+ const next=profile.findIndex(point=>point.x>x);
+ if(next<=0)return {x,top:62,bottom:H};
+ const a=profile[next-1],b=profile[next],blend=(x-a.x)/(b.x-a.x);
+ return {x,top:a.top+(b.top-a.top)*blend,bottom:a.bottom+(b.bottom-a.bottom)*blend};
+}
+function precisionPoints(profile,travel,left,right){
+ return [precisionEdges(profile,travel+left),
+  ...profile.filter(point=>point.x>travel+left&&point.x<travel+right),
+  precisionEdges(profile,travel+right)].map(point=>({...point,x:point.x-travel}));
+}
 function caveSection(x){
  if(!starCave)return null;
  const distance=x-starCave.x;
@@ -902,7 +931,7 @@ function clearRageShots(){
  if(warned&&warned.wait>0&&warned.wait<=.24)warned.overture=true;
  shots=shots.filter(s=>!onPlayfield(s));
 }
-function activateRage(){if(state!=='playing'||player.rage<100||player.overdrive>0)return false;player.rage=0;player.overdrive=rageBaseDuration*(1+.06*metaCount('K1',[5,10])+.06*metaCount('K2',[5,10])+.03*(metaCount('K2',[11,12,14,15,17,18,19])+2*Number(owns('K2-21'))))*(owns('K2-23')?2.05:1)*gearFactor('rageDuration');player.metaRageMax=player.overdrive;player.metaAfterglow=0;player.metaLightning=1;heal(2);player.inv=Math.max(player.inv,owns('K3-13')?.85:.65);clearRageShots();if(owns('K3-22'))player.inv=Math.max(player.inv,1.5);if(owns('K3-23')){player.inv=Math.max(player.inv,3);player.metaRageLock=player.overdrive+5}for(const e of enemies){if(e.hp>0&&onPlayfield(e)){e.hp=0;death(e)}}enemies=enemies.filter(e=>e.hp>0);ring(player.x,player.y,'#b6f8ff',180);flashes.push({x:player.x,y:player.y,r:100,life:.15,maxLife:.15});shake=4;notice=2;noticeText='KÄSERAUSCH!';sound('overdrive');return true}
+function activateRage(){if(state!=='playing'||inPrecisionFlight()||player.rage<100||player.overdrive>0)return false;player.rage=0;player.overdrive=rageBaseDuration*(1+.06*metaCount('K1',[5,10])+.06*metaCount('K2',[5,10])+.03*(metaCount('K2',[11,12,14,15,17,18,19])+2*Number(owns('K2-21'))))*(owns('K2-23')?2.05:1)*gearFactor('rageDuration');player.metaRageMax=player.overdrive;player.metaAfterglow=0;player.metaLightning=1;heal(2);player.inv=Math.max(player.inv,owns('K3-13')?.85:.65);clearRageShots();if(owns('K3-22'))player.inv=Math.max(player.inv,1.5);if(owns('K3-23')){player.inv=Math.max(player.inv,3);player.metaRageLock=player.overdrive+5}for(const e of enemies){if(e.hp>0&&onPlayfield(e)){e.hp=0;death(e)}}enemies=enemies.filter(e=>e.hp>0);ring(player.x,player.y,'#b6f8ff',180);flashes.push({x:player.x,y:player.y,r:100,life:.15,maxLife:.15});shake=4;notice=2;noticeText='KÄSERAUSCH!';sound('overdrive');return true}
 
 function clock(s){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0')}
 function sound(kind,strong=false){if(typeof PfertSound!=='undefined')PfertSound.play(kind,strong)}
@@ -961,11 +990,36 @@ function selectRanchAction(i,focus=true){
  if(focus)document.getElementById(ranchActions[ranchSelection].id)?.focus?.();
 }
 function showRanch(){
- if(state!=='menu')return;
+ if(state!=='menu'&&state!=='stage3-entry')return;
  loadRanch();
  if(!ranchData)return;
  state='ranch';ranchSelection=0;padBlocked=true;cancelCharge();
  renderRanch();
+ overlay.scrollTop=0;
+}
+function bindRanchActions(){
+ ranchActions.forEach(({id,action},i)=>{
+  const control=document.getElementById(id);
+  control.addEventListener('click',action);
+  control.addEventListener('focus',()=>selectRanchAction(i,false));
+ });
+ selectRanchAction(Math.min(ranchSelection,ranchActions.length-1));
+}
+function openStageThreeEntry(){
+ if(state!=='ranch')return;
+ loadRanch();
+ if(!PfertRanch.standing(ranchData).unlocked){renderRanch();return}
+ state='stage3-entry';ranchSelection=0;padBlocked=true;
+ overlay.innerHTML='<section class="ranch-panel" aria-labelledby="stage3-title"><header class="ranch-ledger">'+
+  '<h2 id="stage3-title">Stage 3</h2><p>Der Zugang ist freigeschaltet. Die Spielinhalte stehen noch aus.</p></header>'+
+  '<button id="ranch-close">Zur Pferteranch</button></section>';
+ ranchActions=[{id:'ranch-close',action:showRanch}];
+ bindRanchActions();
+ overlay.scrollTop=0;
+}
+function backFromRanch(){
+ if(state==='stage3-entry')showRanch();
+ else goToStartMenu();
 }
 function renderRanch(message=''){
  const R=PfertRanch,data=ranchData;
@@ -991,6 +1045,7 @@ function renderRanch(message=''){
  const standing=R.standing(data),job=data.mission;
  if(ranchFoal&&!data.foals.some(f=>f.id===ranchFoal))ranchFoal=0;
  const care=R.careOf(data,ranchFoal),rank=R.levelOf(care);
+ const stageThree=button('ranch-stage3','Zugang zu Stage 3 öffnen',openStageThreeEntry,standing.unlocked);
  const back=button('ranch-close','Hauptmenü',goToStartMenu);
  let body='<h3>Brut · '+data.eggs.length+' / 6</h3>'+animals(data.eggs,false)+
   '<h3>Pfohlen · '+data.foals.length+'</h3>'+animals(data.foals,true);
@@ -1035,16 +1090,12 @@ function renderRanch(message=''){
   '<dl><div><dt>Wein</dt><dd>'+data.wine+'</dd></div><div><dt>Käse</dt><dd>'+data.cheese+'</dd></div>'+
   '<div><dt>Aktive Brutzeit</dt><dd>'+clock(data.active)+'</dd></div><div><dt>Fame</dt><dd>'+standing.fame+' / 100</dd></div>'+
   '<div><dt>Berufe</dt><dd>'+standing.jobs+' / 2</dd></div><div><dt>Ausgebildet</dt><dd>'+standing.trained+' / 3</dd></div></dl>'+
-  (standing.unlocked?'<p>Stage 3 freigeschaltet</p>':'')+'</header>'+
+  (standing.unlocked?'<p>Stage 3 freigeschaltet</p>':'<p>Stage 3 gesperrt</p>')+
+  stageThree+'</header>'+
   (message?'<p role="status">'+message+'</p>':'')+(!ranchWritable||ranchSaveFailed?'<p>Speichern gerade nicht verfügbar.</p>':'')+
   back+body+'</section>';
  for(const {item,hatched} of cards)PfertRanchArt.draw(document.getElementById('ranch-animal-'+item.id).getContext('2d'),item,36,28,2,hatched);
- ranchActions.forEach(({id,action},i)=>{
-  const control=document.getElementById(id);
-  control.addEventListener('click',action);
-  control.addEventListener('focus',()=>selectRanchAction(i,false));
- });
- selectRanchAction(Math.min(ranchSelection,ranchActions.length-1));
+ bindRanchActions();
 }
 function ranchReward(reward){
  return '+'+reward.amount+(reward.resource==='wine'?' Wein':' Käse');
@@ -1105,6 +1156,7 @@ function finishRanchFlight(won){
 function startRun(mode,skill=baseSkills[0]){
  if(mode==='regular')loadRanch();
  ranchMission=null;ranchDrops=[];cameraY=0;
+ precisionFlight=null;nextPrecisionAt=precisionStart;precisionQueued=false;precisionRouteIndex=0;
  starRoute=null;starCave=null;nextStarRoute=100;starRouteIndex=0;formation=null;arcadeFire=null;
  flightStats={enemies:0,bosses:0,bestCombo:0,slipstreams:0,deliveries:0};
  if(mode==='regular')leaveDebugTalents();
@@ -1348,7 +1400,7 @@ function bindHomeControls(){
 function goToStartMenu(){
  leaveDebugTalents();
  if(typeof PfertSound!=='undefined')PfertSound.stopMusic();
- state='menu';runMode='regular';player=null;boss=null;homeSelection=0;cameraY=0;
+ state='menu';runMode='regular';player=null;boss=null;homeSelection=0;cameraY=0;precisionFlight=null;
  overlay.classList.remove('game-over','debug-overlay','skill-overlay','ranch-overlay','pause-overlay','gear-overlay','hidden');
  overlay.innerHTML=startMenuMarkup;
  cancelCharge();padBlocked=true;bindHomeControls();
@@ -1411,8 +1463,9 @@ bindHomeControls();
 window.addEventListener('keydown',e=>{
  if(e.altKey||e.ctrlKey||e.metaKey)return;
  const menuDirection=['ArrowDown','ArrowRight'].includes(e.code)?1:['ArrowUp','ArrowLeft'].includes(e.code)?-1:0;
- if(state==='ranch'){
-  if(e.code==='Escape')goToStartMenu();
+ if(state==='ranch'||state==='stage3-entry'){
+  if(e.code==='Escape'&&!e.repeat)backFromRanch();
+  else if(e.code==='Enter'&&e.repeat)e.preventDefault();
   else if(menuDirection){e.preventDefault();selectRanchAction(ranchSelection+menuDirection)}
   return;
  }
@@ -1874,7 +1927,7 @@ function sweeperTargets(){
  });
 }
 function aimSweeper(point){
- if(state!=='playing'||player.fieldPower.beamTime<=0)return;
+ if(state!=='playing'||inPrecisionFlight()||player.fieldPower.beamTime<=0)return;
  const power=player.fieldPower,targets=sweeperTargets();
  if(point){
   const picked=targets.map(t=>({...t,distance:Math.hypot(t.x-point.x,t.y-point.y)}))
@@ -1957,7 +2010,7 @@ function startWineEcho(wine){
  }
 }
 function fireSpecial(){
- if(state!=='playing')return;
+ if(state!=='playing'||inPrecisionFlight())return;
  const weapon=activeWeapon();
  if(weapon<0){notice=1.2;noticeText='KEIN SONDERANGRIFF · WEIN SAMMELN';sound('block');return}
  const cost=(player.effectMax||18)*specialCostFraction();
@@ -2799,7 +2852,7 @@ function burstHostileShot(shot){
  }
 }
 
-const damageCauses={contact:'Gegnerkontakt',projectile:'Feindgeschoss',boss:'Bosskontakt',strike:'Bossvorstoß',arcade:'Umgebungsgefahr'};
+const damageCauses={contact:'Gegnerkontakt',projectile:'Feindgeschoss',boss:'Bosskontakt',strike:'Bossvorstoß',arcade:'Umgebungsgefahr',precisionWall:'Mauer im Präzisionsflug'};
 const slipstreamWindow=2.5,slipstreamReload=1.5;
 function podReload(){
  const reduction=.09*metaCount('V2',[5,10])+.03*(metaCount('V2',[11,12,14,15,17,18,19])+2*Number(owns('V2-21')));
@@ -2836,15 +2889,16 @@ function hurt(source,sourceX=player.x,sourceY=player.y,impactShot=null){
  if(state!=='playing')return;
  if(player.immortal){showProtection('UNSTERBLICH');return}
  if(player.inv>0){showProtection('UNVERWUNDBAR');return}
+ const wall=source==='precisionWall';
  player.metaLastHit=runTime;if(owns('V1-16'))player.metaHitSpeed=2;
  if(owns('Q2'))player.metaRevenge=5;
- if(owns('V2-20')&&!player.metaShieldUsed){player.metaShieldUsed=true;player.inv=.3;showProtection('TALENTSCHUTZ');if(owns('V2-22'))shots=shots.filter(s=>Math.hypot(s.x-player.x,s.y-player.y)>90);ring(player.x,player.y,'#aeeaff',90);sound('block');return}
+ if(owns('V2-20')&&!player.metaShieldUsed){player.metaShieldUsed=true;player.inv=.3;showProtection('TALENTSCHUTZ');if(!wall){if(owns('V2-22'))shots=shots.filter(s=>Math.hypot(s.x-player.x,s.y-player.y)>90);ring(player.x,player.y,'#aeeaff',90)}sound('block');return}
  const lostHeart=player.effects[2]<=0;
  if(!lostHeart){
-  sound('block');showProtection('WEINSCHUTZ');player.effects[2]=0;impact(player.x,player.y,'#ffc3e3',18);
+  sound('block');showProtection('WEINSCHUTZ');player.effects[2]=0;if(!wall)impact(player.x,player.y,'#ffc3e3',18);
  }else{
   const previousHearts=hearts;
-  sound('hurt');hearts--;impact(player.x,player.y,'#f17765',22);flash=damageFrameTime;
+  sound('hurt');hearts--;if(!wall)impact(player.x,player.y,'#f17765',22);flash=damageFrameTime;
   if(hearts<=0&&owns('V3-20')&&!player.metaLastStand){player.metaLastStand=true;hearts=1;showProtection('LETZTER STAND')}
   if(hearts<previousHearts){
    player.slipstreamCount=0;player.slipstreamFlash=0;
@@ -3440,9 +3494,60 @@ function encounterThreat(time,cards,hasWine){
   (cards.echoForge||0)*.35+(cards.orbital||0)*.3;
  return Math.min(4.5,time/440+(ranks-comfort)*.055+synergies*.5+(hasWine?.1:0));
 }
+function movePilot(dt){
+ const dx=clamp(Number(keys.has('ArrowRight')||keys.has('KeyD'))-Number(keys.has('ArrowLeft')||keys.has('KeyA'))+padMove.x,-1,1);
+ const dy=clamp(Number(keys.has('ArrowDown')||keys.has('KeyS'))-Number(keys.has('ArrowUp')||keys.has('KeyW'))+padMove.y,-1,1);
+ const v1=.03*(metaCount('V1',[1,2,3,4,6,7,8,9,11,12,14,15,17,18,19])+2*Number(owns('V1-21')))+(owns('V1-23')?.75:0)+(player.metaGrazeSpeed>0?.24:0)+(player.metaHitSpeed>0?.45:0)+(owns('V1-20')&&runTime-(player.metaLastHit||0)>=2?.15:0)+(hearts<=2?.09*metaCount('V3',[5,10]):0)+(hearts<=1&&owns('V3-22')?.45:0);
+ const len=Math.max(1,Math.hypot(dx,dy)),speed=(activeWeapon()===4?300:220)*1.15*1.05*1.15*(1+cardValues.agility(upgrades.agility))*(owns('S2')?1.06:1)*(owns('B2-23')?.9:1)*(owns('V2-23')?.88:1)*(player.metaBossSpeed>0?1.30:1)*(1+v1+(owns('Q1')?.09:0)+(player.metaQ10Speed>0&&owns('Q10')?.24:0))*(player.metaBottleSpeed>0?1.30:1);
+ player.bank=(player.bank||0)+(dy/len-(player.bank||0))*Math.min(1,dt*9);
+ const gearSpeed=1+gearBonus('speed')+gearBonus(player.overdrive>0?'rageSpeed':'calmSpeed')+(hearts<=2?gearBonus('lowSpeed'):0);
+ const travel=speed*gearSpeed*(1+(ranchMission?.speed||0))*dt/len;
+ player.x=clamp(player.x+dx*travel,30,W-32);
+ player.y+=dy*travel;
+}
+function startQueuedPrecisionFlight(dt){
+ if(!precisionQueued||secret||boss||t+dt>=nextBoss||golden||starCave||starRoute||formation||arcadeFire||
+  enemies.some(e=>e.formation&&e.hp>0))return false;
+ const route=precisionRoutes[precisionRouteIndex++%precisionRoutes.length];
+ precisionFlight={...route,elapsed:0};
+ nextPrecisionAt=t+precisionInterval;precisionQueued=false;
+ player.y=clamp(player.y-cameraY,86,H-24);cameraY=0;
+ player.muzzle=0;player.charging=false;player.charge=0;
+ return true;
+}
+function updatePrecisionFlight(dt){
+ const flight=precisionFlight;
+ const step=Math.min(dt,precisionDuration-flight.elapsed);
+ flight.elapsed+=step;
+ updateRanchClock(step);
+ player.inv=Math.max(0,player.inv-step);
+ flash=Math.max(0,flash-step);
+ shake=Math.max(0,shake-step*18);
+ movePilot(step);
+ // Use the visible corridor over the whole body, including corners between its sides.
+ const edges=precisionPoints(flight.profile,flight.elapsed*precisionSpeed,player.x-28,player.x+28);
+ const low=Math.max(...edges.map(point=>point.top))+24;
+ const high=Math.min(...edges.map(point=>point.bottom))-24;
+ const safeY=clamp(player.y,low,high);
+ if(player.y!==safeY){
+  const struckY=player.y<low?low-24:high+24;
+  player.y=safeY;
+  if(player.inv<=0){
+   hurt('precisionWall',player.x,struckY);
+   if(state==='playing')player.y=(low+high)/2;
+  }
+ }
+ if(flight.elapsed>=precisionDuration&&state==='playing'){
+  precisionFlight=null;
+  player.inv=Math.max(player.inv,.8);
+  keepPilotInFlight(0);
+ }
+}
 function updateGameplay(dt){
  if(state!=='playing')return;
+ if(inPrecisionFlight()){updatePrecisionFlight(dt);return}
  if(xp>=xpNeeded){offerCards();return}
+ if(startQueuedPrecisionFlight(dt))return;
  comboTime=Math.max(0,comboTime-dt);if(comboTime<=0)combo=0;
  const targetThreat=encounterThreat(t,upgrades,activeWeapon()>=0);
  threat+=(targetThreat-threat)*Math.min(1,dt*.25);
@@ -3458,7 +3563,11 @@ function updateGameplay(dt){
  for(let milestone=Math.floor(previousRunTime/300)+1;milestone<=Math.floor(runTime/300);milestone++)heal(1);
  if(player.metaBombs){for(const bomb of player.metaBombs){bomb.time-=dt;if(bomb.time<=0&&!bomb.exploded){bomb.exploded=true;ring(bomb.x,bomb.y,'#ffd58b',bomb.radius);for(const e of enemies)if(e.hp>0&&Math.hypot(e.x-bomb.x,e.y-bomb.y)<bomb.radius)damageEnemy(e,bomb.amount,e.x,e.y);if(boss)for(const part of [...boss.parts]){if(!boss)break;const x=boss.x+part.aim[0],y=boss.y+part.aim[1];if(part.hp>0&&Math.hypot(x-bomb.x,y-bomb.y)<bomb.radius)damagePart(part,bomb.amount,x,y,bomb.bossFactor??1)}}}player.metaBombs=player.metaBombs.filter(b=>!b.exploded)}
  const previousTime=t;
- if(secret)secretTime+=dt;else t+=dt;
+ if(secret)secretTime+=dt;
+ else{
+  t+=dt;
+  if(runMode==='regular'&&previousTime<nextPrecisionAt&&t>=nextPrecisionAt)precisionQueued=true;
+ }
  notice=Math.max(0,notice-dt);flash=Math.max(0,flash-dt);shake=Math.max(0,shake-dt*18);
  const nextLevel=Math.floor(t/districtDuration)%levels.length;if(!secret&&!ranchMission&&nextLevel!==levelIndex){levelIndex=nextLevel;notice=4;noticeText=levels[levelIndex]}
  player.metaQ10Speed=Math.max(0,(player.metaQ10Speed||0)-dt);player.metaRevenge=Math.max(0,(player.metaRevenge||0)-dt);player.metaBottleSpeed=Math.max(0,(player.metaBottleSpeed||0)-dt);player.guardFlash=Math.max(0,player.guardFlash-dt);player.metaAfterSpecial=Math.max(0,(player.metaAfterSpecial||0)-dt);player.metaGuardCooldown=Math.max(0,(player.metaGuardCooldown||0)-dt);player.metaGrazeSpeed=Math.max(0,(player.metaGrazeSpeed||0)-dt);player.metaHitSpeed=Math.max(0,(player.metaHitSpeed||0)-dt);player.metaGrazeInvCooldown=Math.max(0,(player.metaGrazeInvCooldown||0)-dt);const previousRage=player.overdrive;player.overdrive=Math.max(0,player.overdrive-dt);player.metaRageLock=Math.max(0,(player.metaRageLock||0)-dt);if(previousRage>0&&player.overdrive===0)player.metaAfterglow=3*(Number(owns('K2-16'))+Number(owns('K2-22')));else player.metaAfterglow=Math.max(0,player.metaAfterglow-dt);player.inv=Math.max(0,player.inv-dt);player.podCooldown=Math.max(0,player.podCooldown-dt);player.muzzle=Math.max(0,player.muzzle-dt);
@@ -3470,21 +3579,13 @@ function updateGameplay(dt){
  while(player.moonPulses?.length&&runTime>=player.moonPulses[0]){
   player.moonPulses.shift();const moon=emitLightBeam(.65,8,.08);moon.moon=true;moon.offset=-26;
  }
- const dx=clamp(Number(keys.has('ArrowRight')||keys.has('KeyD'))-Number(keys.has('ArrowLeft')||keys.has('KeyA'))+padMove.x,-1,1);
- const dy=clamp(Number(keys.has('ArrowDown')||keys.has('KeyS'))-Number(keys.has('ArrowUp')||keys.has('KeyW'))+padMove.y,-1,1);
  player.metaBossSpeed=Math.max(0,(player.metaBossSpeed||0)-dt);
- const v1=.03*(metaCount('V1',[1,2,3,4,6,7,8,9,11,12,14,15,17,18,19])+2*Number(owns('V1-21')))+(owns('V1-23')?.75:0)+(player.metaGrazeSpeed>0?.24:0)+(player.metaHitSpeed>0?.45:0)+(owns('V1-20')&&runTime-(player.metaLastHit||0)>=2?.15:0)+(hearts<=2?.09*metaCount('V3',[5,10]):0)+(hearts<=1&&owns('V3-22')?.45:0);
- const len=Math.max(1,Math.hypot(dx,dy)),speed=(activeWeapon()===4?300:220)*1.15*1.05*1.15*(1+cardValues.agility(upgrades.agility))*(owns('S2')?1.06:1)*(owns('B2-23')?.9:1)*(owns('V2-23')?.88:1)*(player.metaBossSpeed>0?1.30:1)*(1+v1+(owns('Q1')?.09:0)+(player.metaQ10Speed>0&&owns('Q10')?.24:0))*(player.metaBottleSpeed>0?1.30:1);
- player.bank=(player.bank||0)+(dy/len-(player.bank||0))*Math.min(1,dt*9);
- const gearSpeed=1+gearBonus('speed')+gearBonus(player.overdrive>0?'rageSpeed':'calmSpeed')+(hearts<=2?gearBonus('lowSpeed'):0);
- const travel=speed*gearSpeed*(1+(ranchMission?.speed||0))*dt/len;
  if(starCave){
   starCave.x-=145*dt;
   if(starCave.x+caveProfile.at(-1)[0]<0)starCave=null;
  }
  const playerX=player.x,playerY=player.y;
- player.x=clamp(player.x+dx*travel,30,W-32);
- player.y+=dy*travel;
+ movePilot(dt);
  keepPilotInFlight(dt);
  const power=player.fieldPower;
  const clearing=power.beamTime>0?sweeperRay(true):null;
@@ -3883,7 +3984,20 @@ function drawDamageFrame(){
  }
  c.restore();
 }
+function renderPrecisionFlight(){
+ c.save();
+ const {scene,profile,elapsed}=precisionFlight,travel=elapsed*precisionSpeed;
+ PfertArt.background(c,scene,elapsed,0,1);
+ PfertArt.terrain(c,scene,precisionPoints(profile,travel,0,W),travel,0);
+ PfertArt.horse(c,player,elapsed,chargeLimit());
+ c.restore();
+}
 function render(still=false){
+ if(inPrecisionFlight()){
+  renderPrecisionFlight();
+  drawFlightHud();
+  return;
+ }
  const now=secret?secretTime:t;
  c.save();
  if(!still&&shake>0&&!reducedMotion?.matches)c.translate(Math.sin(now*83)*shake,Math.cos(now*77)*shake*.5);
@@ -3979,6 +4093,9 @@ function render(still=false){
  for(const s of shots)if(s.life>0)PfertArt.hostile(c,s);
  if(player)PfertArt.hitCue(c,player,runTime);
  c.restore();
+ drawFlightHud();
+}
+function drawFlightHud(){
  if(player&&(state==='playing'||state==='upgrade'||state==='transition'||state==='paused')){
   if(flash>0&&!reducedMotion?.matches)drawDamageFrame();
   const weapon=activeWeapon();
@@ -4032,11 +4149,11 @@ function pollGamepad(now=Date.now()){
  }
  if(state==='transition'){padMove={x:0,y:0};padPrev={a,confirm,target,left,right,up,down,rage,menu};return}
   if(state==='inspect'){if(rage&&!padPrev.rage)closeHitFrame()}
- else if(state==='ranch'){
+ else if(state==='ranch'||state==='stage3-entry'){
   const dir=Number(right&&!padPrev.right||down&&!padPrev.down)-Number(left&&!padPrev.left||up&&!padPrev.up);
   if(dir)selectRanchAction(ranchSelection+dir);
   if(a&&!padPrev.a)ranchActions[ranchSelection]?.action();
-  else if(rage&&!padPrev.rage)goToStartMenu();
+  else if(rage&&!padPrev.rage)backFromRanch();
  }
  else if(state==='over'&&target&&!padPrev.target){showHitFrame()}
  else if(state==='encore'){

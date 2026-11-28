@@ -10,19 +10,19 @@ Jeder Punkt hat eine feste ID direkt über seinem Eintrag. IDs beim Ergänzen, V
 
 ##### 1.2.1
 
-- [ ] **Lesbarkeit der Eskortenbänder.** Prüfen, ob die Eskorte ohne Erklärung erkennbar ist.
+- [ ] **Lesbarkeit der Eskortenbänder.** Der vorhandene Flugprofiltest bestätigt, dass die Bänder nach den jeweiligen Abschüssen verschwinden und die Eskorte ohne Texteinblendung gezeichnet wird. Ob die Rolle der Eskorte ohne Erklärung erkennbar ist, bleibt offen.
 
 ##### 1.3.1
 
-- [ ] **Kamerafahrt im verkleinerten Flugraum.** Konsuul bestätigte das Mitscrollen im älteren Stand. Die neue Ausdehnung und der sichtbare Übergang aus festen Arenen bleiben zu prüfen.
+- [ ] **Kamerafahrt im verkleinerten Flugraum.** Konsuul bestätigte das Mitscrollen im älteren Stand. Kamera und Fluggrenzen verwenden im aktuellen Code dasselbe Geländeprofil. Für die neue Ausdehnung und den sichtbaren Übergang aus festen Arenen fehlt eine direkte vorhandene Prüfung.
 
 ##### 1.4.1
 
-- [ ] **Höhlengabel im laufenden Run.** Die bestehende Begegnungsprüfung deckt Most und Siegelbelohnung ab. Lesbarkeit, späten und mittigen Einflug sowie die Sperre gegen Spurwechsel im regulären Spielfluss prüfen.
+- [ ] **Höhlengabel im laufenden Run.** Der vorhandene Begegnungstest mit `--permute` hat Most, Siegelbelohnung und die Sperre der Siegel nach der oberen Wahl bestätigt. Die Kollision hält die gewählte Spur im Code fest. Lesbarkeit, später und mittiger Einflug sowie die Spurbindung im regulären Spielfluss bleiben offen.
 
 #### 1.5
 
-- [ ] **Verpflichtende Präzisionspassage.** Ein rund 30 Sekunden langer Abschnitt soll ohne Gegner und Beute auskommen. Die freie Spur soll ungefähr drei Pfert-Höhen breit sein und mit der vorhandenen Steuerung durchflogen werden.
+- [ ] **Wiederkehrende verpflichtende Präzisionsflüge.** Seit 1.1.14 beginnt die erste 30-sekündige Passage bei 1:34 Hauptspielzeit. Nach je drei weiteren Hauptspielminuten wird der nächste Flug fällig. Laufende Sonderbegegnungen haben Vorrang. Hafenslalom, gestufter Steigflug, Sturzflug mit Abfangen und tiefe sowie hohe Etagen wechseln sich ab. Die freie Spur ist zwischen Ein- und Ausflug 140 px hoch. Zeichnung und Kollision verwenden dasselbe Profil. Die Hauptrunde setzt mit ihren Begegnungen und Funden fort. Ein direkter vorhandener Test für die Wiederkehr, Manöver, Wandkontakt und Rückkehr fehlt. Die Abnahme bleibt offen.
 
 ### Stage 2 · Pferteranch
 
@@ -30,27 +30,27 @@ Stage 1 bleibt als manueller Pfert-Run spielbar. Stage 2 baut darauf auf: **Eier
 
 ##### 2.1.1
 
-- [ ] **Aktuellen Ranch-Zugang prüfen.** Der ältere Ranch-Test deckt nur Teile des Saves ab. Menü und Speicherübergänge des aktuellen Stands prüfen.
+- [ ] **Aktuellen Ranch-Zugang prüfen.** Der aktuelle Quellstand öffnet die Ranch aus dem Hauptmenü und lädt den versionierten Speicher. Für Menü und Speicherübergänge des aktuellen Stands fehlt eine direkte vorhandene automatisierte Prüfung.
 
 ##### 2.2.2
 
-- [ ] **Brut und Varianten im laufenden Spiel.** Aktive Brut über mehrere Runs sowie die heutige Darstellung der Eier und Pfohlen prüfen.
+- [ ] **Brut und Varianten im laufenden Spiel.** Aktive Brutzeit und Varianten liegen im Ranch-Speicher. Die bestehende Suite prüft die Brut über mehrere Runs und die Darstellung der Eier und Pfohlen nicht direkt.
 
 ##### 2.3.1
 
-- [ ] **Ausgesandtes Pfert prüfen.** Automatische Ausfahrt ohne Pfohlen, Neuladen und Abholung prüfen. In der bestehenden Prüfsuite fehlt eine direkte Ranch-Missionsprüfung.
+- [ ] **Ausgesandtes Pfert prüfen.** Der Missionscode speichert Pfert als ID 0 und vergibt beim Abholen Vorräte ohne Pfohlen-EP. Für die Abfolge Aussenden, Neuladen und Abholen fehlt eine direkte vorhandene Prüfung.
 
 ##### 2.4.1
 
-- [ ] **Berufe praktisch prüfen.** Training, Berufswahl und Skillpfade im aktuellen Stand prüfen.
+- [ ] **Berufe praktisch prüfen.** Training, Berufswahl und Skillränge haben Regeln im aktuellen Ranch-Code. Eine direkte vorhandene Prüfung des Zusammenspiels fehlt.
 
 #### 2.5
 
-- [ ] **Fame und Stage-3-Schwelle.** Mit mehr Pfohlen und aufgebauter Ranch Fame gewinnen. Ab einer Fame-Schwelle öffnet sich Stage 3; deren Inhalte bleiben geheim. Der konkrete Vorschlag für die Schwelle steht unten bei den Dot-Systementwürfen. Fame, einmalige Gutschriften und die Anzeige der erreichten Schwelle sind implementiert. Ein spielbarer Einstieg in Stage 3 steht aus. Eine passende vorhandene automatisierte Fame-Prüfung fehlt.
+- [ ] **Fame und Stage-3-Schwelle.** Mit mehr Pfohlen und aufgebauter Ranch Fame gewinnen. Ab einer Fame-Schwelle öffnet sich Stage 3; deren Inhalte bleiben geheim. Der konkrete Vorschlag für die Schwelle steht unten bei den Dot-Systementwürfen. Fame, einmalige Gutschriften und Schwellenanzeige bestehen. Seit 1.1.13 ist der Zugang in der Ranch bei erfüllter Schwelle per Enter oder Controller-Bestätigung zu öffnen. Von dort geht es zurück zur Ranch. Der spielbare Teil von Stage 3 steht aus. Eine direkte vorhandene automatisierte Prüfung für Fame und Zugang fehlt.
 
 ##### 2.6.1
 
-- [ ] **Zusammenspiel und Ranch-Balance prüfen.** Regulären Lauf ab Minute 30, Drop-Verteilung, aktive Brut über mehrere Runs, beide Missionswege, Berufswahl und den Weg zur Fame-Schwelle prüfen. Der Fortschritt soll ohne seltenes Pflichtei funktionieren und Handflüge sollen fordernd bleiben. Die neue Kurve wurde noch nicht praktisch abgenommen.
+- [ ] **Zusammenspiel und Ranch-Balance prüfen.** Regulären Lauf ab Minute 30, Drop-Verteilung, aktive Brut über mehrere Runs, beide Missionswege, Berufswahl und den Weg zur Fame-Schwelle prüfen. Der Fortschritt soll ohne seltenes Pflichtei funktionieren und Handflüge sollen fordernd bleiben. Der Code enthält Startdrop, Drop-Grenze, aktive Brut und Gutschriften. Eine vorhandene Prüfung für den gesamten Fortschrittsweg und die Balance fehlt.
 
 ## Vorschläge vom Dot
 

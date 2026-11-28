@@ -103,3 +103,5 @@ Bei **Getränke Jörg Kopatz** orientieren sich Schriftzug, Rotkontrast und Kron
 - [Ranch-Sprites](../Pfert/ranch-art.js) verwenden vier Eiersilhouetten und vier geerbte Fellzeichen. Gestufte Schatten, getrennte Fell- und Mähnenpartien und gerahmte Karten verbinden sie mit der Ranch-Anzeige.
 
 Die Basar-Höhlengabel verwendet gekachelten Sandstein mit dunkler Schattenkante und warmem Felsgrat. Decke, Boden und Mittelfels folgen sichtbar den gemeinsamen Profilpunkten der Flugkollision. Die beiden Routen kommen ohne Schriftzeichen im Spielfeld aus.
+
+Die Präzisionsflüge wechseln zwischen Bosporus-Anlegern, Sandstein der Wüste, Basar-Markisen und Palastarkaden. Die Umrisse zeigen je nach Kurs enge Kurven in wechselnden Höhen, ansteigende Etagen, Sturz und Abfangen oder längere waagerechte Abschnitte. Die freie Spur zwischen den Mauern ist zwischen Ein- und Ausflug 140 px hoch. Das Gelände wird am gemeinsamen Flugprofil abgeschnitten. So bleibt die anlaufende Kurve über die freie Sicht nach rechts erkennbar. Im aktiven Spielfeld erscheint keine Beschriftung.
