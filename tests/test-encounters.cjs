@@ -45,6 +45,7 @@ globalThis.encounters = {
  testRules:${testPermute.toString()},
  testFlights:${testEnemyFlights.toString()},
  testSpawns:${testEnemySpawns.toString()},
+ testBossChallenges:${testBossChallenges.toString()},
  cartridges:()=>cartridges,chooseCartridge:id=>{choices=[cardDefs.find(c=>c.id===id)];state='upgrade';chooseCard(0);xp=0},
  fireCharge,bullets:()=>bullets,beams:()=>beams,readyTime:time=>{runTime=time},damagePart,enemy,
  spawnsFrom:index=>{spawnIndex=index;nextRareEnemy=Infinity},
@@ -64,6 +65,11 @@ globalThis.encounters = {
 };
 })();`), sandbox);
 const game = sandbox.encounters;
+if(process.argv.includes('--boss-challenges')){
+ game.testBossChallenges(assert);
+ console.log('OK: Neun Bossprofile, feste Warnzonen, zwei Pflichtphasen, Ausweichwege, Phasen-Druck und Schadensarten.');
+ process.exit(0);
+}
 if(process.argv.includes('--bazaar-encounters')){
  testBazaarEncounters();
  process.exit(0);
@@ -72,6 +78,100 @@ function setup(clock = 0, bosses = 0) {
  game.reset();
  game.prepare();
  game.skipTo(clock, bosses);
+}
+function testBossChallenges(assert){
+ let previousWarning=Infinity,previousGap=Infinity;
+ for(const [rank,id] of [0,5,1,6,2,3,4,7,8].entries()){
+  reset();t=300;nextBoss=Infinity;spawn=drop=xpNeeded=Infinity;player.autoCooldown=Infinity;
+  bossCount=mainBossOrder.indexOf(id);
+  if(id===5||id===6){secret=true;secretType=id===5?1:2;startRuhrBoss()}
+  else startBoss();
+  const b=boss,challenge=b.challenge;
+  assert.equal(challenge.rank,rank);
+  b.x=830;b.fire=Infinity;player.x=420;player.y=270;
+  player.inv=Infinity;
+  const strip=bossWave('lane',rank,player,1,0);
+  assert.ok(strip.safe.h<previousGap&&strip.safe.h>=124);
+  previousGap=strip.safe.h;
+  assert.equal(bossZoneHit(strip.zones[0],{...player,y:strip.safe.y}),false);
+  assert.ok(strip.zones.some(zone=>bossZoneHit(zone,player)),'stehender Pilot gerät in den Druckbereich');
+  for(const direction of [-1,1]){
+   for(const target of [{x:32,y:86},{x:910,y:510},{x:470,y:300}]){
+    for(const shape of ['lane','marks','cross','switch','pocket']){
+     const wave=bossWave(shape,rank,target,direction,0);
+     const escape={...player,...wave.aim};
+     assert.ok(wave.zones.every(zone=>!bossZoneHit(zone,escape)),shape+' hält eine freie Route offen');
+     assert.ok(Math.hypot(target.x-escape.x,target.y-escape.y)<215);
+    }
+   }
+  }
+  moveBoss(b,.02);
+  const anchor=challenge.anchor;
+  challenge.course.elapsed=10;moveBoss(b,.02);
+  assert.notEqual(challenge.anchor,anchor,'unterschiedliche Anflüge');
+  b.volleyIndex=bossAttackPatterns[id].length+2;
+  const attacks=[];
+  for(let turn=0;turn<16;turn++){
+   const next=nextBossAttack(b);
+   assert.notEqual(next,attacks.at(-1),'auch am Stapelwechsel keine unmittelbare Dublette');
+   attacks.push(next);
+   bossVolley(b);b.special=null;b.strike=null;b.delayedVolley=null;
+  }
+  assert.ok(new Set(attacks).size>=4);
+  shots=[];
+
+  for(const [stage,fraction] of bossGateHealth.entries()){
+   for(const part of b.parts)damagePart(part,part.hp,b.x,b.y);
+   assert.ok(Math.abs(b.hp-b.max*fraction)<1e-6);
+   assert.equal(challenge.stage,stage);
+   assert.ok(challenge.gatePending);
+   const survivor=b.parts.find(part=>part.hp>0);
+   const health=survivor.hp;
+   damagePart(survivor,99999,b.x,b.y);
+   assert.equal(survivor.hp,health,'eine hohe Salve kann den Phasenwechsel nicht überspringen');
+   assert.equal(updateBossChallenge(b,.05),true);
+   const cast=challenge.cast;
+   assert.equal(cast.waves.length,stage===1&&rank>=6?3:2);
+   assert.notEqual(cast.waves[0].element,cast.waves[1].element);
+   if(stage===0){
+    assert.ok(cast.warning<previousWarning&&cast.warning>1);
+    previousWarning=cast.warning;
+   }
+   if(rank===0&&stage===0){
+    const time=runTime;
+    pauseGame();update(.5);
+    assert.equal(runTime,time);
+    assert.equal(cast.elapsed,0,'Bosswarnung hält während der Pause an');
+    resumeGame();
+   }
+   const firstZones=JSON.stringify(cast.waves[0].zones);
+   player.x=220;player.y=210;
+   updateBossChallenge(b,cast.warning-.01);
+   assert.equal(cast.active,false);
+   assert.equal(JSON.stringify(cast.waves[0].zones),firstZones,'die Warnzone bleibt nach der Zielerfassung fest');
+   for(let frame=0;frame<180&&challenge.cast;frame++)updateBossChallenge(b,.05);
+   assert.equal(challenge.cast,null);
+   assert.equal(challenge.stage,stage+1);
+   assert.equal(challenge.gatePending,false);
+  }
+  if(id===0)assert.ok(challenge.exposed?.hp>0&&challenge.exposedUntil>runTime);
+ }
+ reset();bossCount=mainBossOrder.length;t=2160;startBoss();
+ assert.equal(boss.i,0);
+ assert.equal(boss.challenge.rank,8,'wiederkehrende Hauptbosse spielen auf der höchsten Druckstufe');
+ reset();player.podCooldown=0;
+ const center={x:player.x,y:player.y};
+ applyBossZone('frost',center);
+ assert.equal(hearts,4);
+ assert.equal(player.bossChillUntil,runTime+1.6);
+ keys.add('ArrowRight');
+ let x=player.x;movePilot(.1);const chilled=player.x-x;
+ runTime=2;x=player.x;movePilot(.1);const free=player.x-x;
+ assert.ok(Math.abs(chilled/free-.8)<1e-9);
+ keys.clear();player.inv=0;
+ applyBossZone('lightning',center);assert.equal(player.podCooldown,2.4);
+ player.inv=0;applyBossZone('chaos',center);
+ const injured=hearts;heal(2);assert.equal(hearts,injured+1);
 }
 function advance(seconds) {
  for (let i = 0; i < Math.round(seconds * 20); i++) game.update(.05);
@@ -238,7 +338,7 @@ function testPermute(){
   const step=()=>update(.01);
   const bossPart=(role)=>boss.parts.find(part=>part.role===role);
   for(const first of [1,2]){
-   fresh();startBoss();const core=bossPart(0);
+   fresh();startBoss();boss.challenge.stage=2;const core=bossPart(0);
    damagePart(bossPart(first),Infinity,0,0);
    const hp=core.hp;damagePart(core,10,0,0);
    assert.equal(Math.round(hp-core.hp),first===1?16:10);
@@ -280,7 +380,7 @@ function testPermute(){
   fresh();player.contract=1;pop(6);runTime=120;step();
   assert.equal(score,0);assert.equal(orbs.length,0);assert.equal(player.contractReward,undefined);
   for(const [contract,hp] of [[0,5],[2,3],[2,4]]){
-   fresh();hearts=hp;player.contract=contract;startBoss();
+   fresh();hearts=hp;player.contract=contract;startBoss();boss.challenge.stage=2;
    const parts=boss.parts;for(const part of parts)damagePart(part,Infinity,0,0);
    assert.equal(score,500*parts.length+2000);assert.equal(player.contract,0);
    const won=contract===2&&hp>=4;
@@ -291,10 +391,10 @@ function testPermute(){
     step();assert.equal(wornGear.harness,bossContractGear);
     assert.equal(gearFactor('autoRate'),1.15);assert.equal(gearFactor('bossDamage'),1.12);
    }
-   startBoss();for(const part of boss.parts)damagePart(part,Infinity,0,0);
+   startBoss();boss.challenge.stage=2;for(const part of boss.parts)damagePart(part,Infinity,0,0);
    assert.equal(gearDrops.filter(drop=>drop.life===Infinity).length,0);
   }
-  fresh();player.contract=2;secret=true;secretType=1;startRuhrBoss();
+  fresh();player.contract=2;secret=true;secretType=1;startRuhrBoss();boss.challenge.stage=2;
   const secretParts=boss.parts;
   for(const part of secretParts.slice(0,-1))damagePart(part,Infinity,0,0);
   assert.throws(()=>damagePart(secretParts.at(-1),Infinity,0,0),error=>error===transitionInterrupt);
@@ -338,7 +438,7 @@ function testPermute(){
    assert.equal(activateRage(),false);
   }
   for(const encore of [false,true]){
-   fresh();bossCount=2;startBoss();for(const part of boss.parts)damagePart(part,Infinity,0,0);
+   fresh();bossCount=2;startBoss();boss.challenge.stage=2;for(const part of boss.parts)damagePart(part,Infinity,0,0);
    assert.equal(state,'encore');const frozen=runTime;update(1);assert.equal(runTime,frozen);
    if(encore){continueEncore();assert.equal(state,'playing');assert.equal(player.encore,true)}
    else{end(false,true);assert.equal(state,'over');const scores=recentScores.length;end(false,true);assert.equal(recentScores.length,scores)}
@@ -702,6 +802,7 @@ if(process.argv.includes('--caravan')){
   setup(180,index);game.startBoss();
   const b=game.state().boss;
   assert.equal(b.i,index+2);
+  b.challenge.stage=2;
   game.damagePart(b.parts[0],Infinity,b.x,b.y);
   game.damagePart(b.parts[1],Infinity,b.x,b.y);
   game.update(.05);assert.equal(b.encounter.phase,2);
@@ -726,7 +827,7 @@ for(const [phase,baseInterval] of [[1,2.5],[2,2.3]]){
  boss.fire=0;
  game.update(.05);
  const {threat}=game.state();
- assert.ok(Math.abs(boss.fire*(1+threat*.12)*1.5-baseInterval)<1e-9);
+ assert.ok(Math.abs(boss.fire*(1+threat*.12)*1.5*(1+boss.challenge.rank*.035)-baseInterval)<1e-9);
 }
 testBossAttacks();
 for(const [time,scale] of [[0,1],[900,1.4],[2100,3.55]])for(const [index,id,baseHp] of [
@@ -1037,9 +1138,10 @@ for(const [index,pattern,specials] of cases){
  if(index<5||index>=7)game.startBoss(index===0);
  else {game.setRuhr(index-4);game.startRuhrBoss();}
  const boss=game.state().boss;
+ boss.challenge.nextCast=Infinity;
  if(index===0){assert.ok(boss.x>960,'Großwesir fliegt sichtbar von rechts ein');advance(1)}
  game.state().player.podCooldown=Infinity;
- for(const expected of [...pattern,...specials,pattern[0]]){
+ for(const expected of [...pattern,...specials]){
   if(boss.strike)advance(1.8);
   const before=new Set(game.state().shots);
   boss.fire=0;

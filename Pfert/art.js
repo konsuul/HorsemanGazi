@@ -1914,6 +1914,38 @@ const PfertArt = (() => {
   ctx.strokeStyle='#ffd18c';ctx.lineWidth=3;ctx.setLineDash([12,6]);ctx.stroke();
   ctx.restore();
  }
+ const bossHazardStyles={
+  impact:{color:'#ffe2a6',fill:'#a67437',label:'DRUCK',dash:[15,5]},
+  fire:{color:'#ff9b60',fill:'#ad3727',label:'FEUER',dash:[5,5]},
+  frost:{color:'#afedff',fill:'#366f9e',label:'FROST',dash:[14,4,3,4]},
+  lightning:{color:'#fff085',fill:'#936e18',label:'BLITZ',dash:[8,3,2,3]},
+  chaos:{color:'#e4adff',fill:'#713d92',label:'CHAOS',dash:[4,3,4,9]}
+ };
+ function bossHazards(ctx,cast,reducedMotion,preview){
+  const wave=cast.waves[cast.index],style=bossHazardStyles[wave.element];
+  const progress=Math.min(1,cast.elapsed/(cast.active?wave.duration:cast.warning));
+  ctx.save();
+  ctx.beginPath();ctx.rect(0,62,960,478);ctx.clip();
+  for(const zone of wave.zones){
+   if(zone.w===0||zone.h===0)continue;
+   ctx.beginPath();
+   if(zone.radius)ctx.arc(zone.x,zone.y,zone.radius,0,Math.PI*2);
+   else ctx.rect(zone.x-zone.w/2,zone.y-zone.h/2,zone.w,zone.h);
+   ctx.fillStyle=style.fill;
+   ctx.globalAlpha=cast.active?.37:.15+(reducedMotion?0:progress*.11);
+   ctx.fill();
+   ctx.globalAlpha=.83;
+   ctx.strokeStyle='#191626';ctx.lineWidth=5;ctx.stroke();
+   ctx.strokeStyle=style.color;ctx.lineWidth=2;
+   ctx.setLineDash(cast.active?[]:style.dash);ctx.stroke();ctx.setLineDash([]);
+  }
+  const next=preview&&cast.waves[cast.index+1]?.safe;
+  if(next){
+   ctx.globalAlpha=.72;ctx.strokeStyle='#b8f5db';ctx.lineWidth=2;ctx.setLineDash([4,8]);
+   ctx.strokeRect(next.x-next.w/2+5,next.y-next.h/2+5,next.w-10,next.h-10);
+  }
+  ctx.restore();
+ }
 
  // The five silhouettes stay readable at their actual size inside a 34 px medallion.
  const gearSilhouettes={
@@ -2587,8 +2619,10 @@ const PfertArt = (() => {
   }
   if(s.boss){
    const b=s.boss,n=b.parts.length,width=(312-(n-1)*5)/n;
+   const challenge=b.challenge,cast=challenge?.cast,wave=cast?.waves[cast.index];
+   const style=wave&&bossHazardStyles[wave.element];
    box(310,68,340,19,'#14192ce8');
-   box(320,68,320,2,b.special?.color||'#be815f');
+   box(320,68,320,2,style?.color||b.special?.color||'#be815f');
    b.parts.forEach((part,i)=>{
     const x=324+i*(width+5),fill=(width-2)*Math.max(0,part.hp/part.max);
     box(x,75,width,7,'#3b334c');
@@ -2597,6 +2631,29 @@ const PfertArt = (() => {
      box(x+1,76,fill,1,'#ffd59a');
     }
    });
+   if(challenge){
+    box(310,87,340,20,'#14192ce8');
+    let status='PHASE '+(challenge.stage+1)+'/3';
+    if(challenge.exposed?.hp>0&&challenge.exposedUntil>s.runTime)status='KERN OFFEN';
+    if(challenge.gatePending)status='PANZER';
+    if(wave)status+=' · '+wave.title.toUpperCase()+' · '+style.label;
+    label(ctx,status,480,100,10,style?.color||'#e4cfaa','center');
+    if(wave){
+     const progress=Math.min(1,cast.elapsed/(cast.active?wave.duration:cast.warning));
+     box(324,104,Math.ceil(312*(cast.active?1-progress:progress)),2,style.color);
+    }
+    const conditions=[
+     [s.player.bossChillUntil,'FROST · LANGSAMER','#afedff'],
+     [s.player.bossShockUntil,'BLITZ · KAPSEL LÄDT','#fff085'],
+     [s.player.bossDreadUntil,'CHAOS · HEILUNG GEDÄMPFT','#e4adff']
+    ];
+    for(let i=0;i<conditions.length;i++){
+     const [until,text,color]=conditions[i];
+     if(until>s.runTime){
+      box(14,68+i*16,176,15,'#14192ce8');label(ctx,text,22,79+i*16,9,color);
+     }
+    }
+   }
   }
  }
  function format(s){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0')}
@@ -2640,5 +2697,5 @@ const PfertArt = (() => {
   }
   ctx.restore();
  }
- return {background,terrain,caveFork,bazaarMarker,enemy,horse,boss,bossStrikeWarning,arcadeField,arcadeRails,segmentFracture,gearMedallion,fieldPickup,shieldDial,hitCue,starGate,experienceOrb,bullet,beam,focusBeam,hostile,ring,bottle,golden,death,hud,arc,flash,elementalBurst,trail,spark,bossLayout};
+ return {background,terrain,caveFork,bazaarMarker,enemy,horse,boss,bossStrikeWarning,bossHazards,arcadeField,arcadeRails,segmentFracture,gearMedallion,fieldPickup,shieldDial,hitCue,starGate,experienceOrb,bullet,beam,focusBeam,hostile,ring,bottle,golden,death,hud,arc,flash,elementalBurst,trail,spark,bossLayout};
 })();

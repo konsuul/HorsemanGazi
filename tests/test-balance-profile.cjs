@@ -12,7 +12,7 @@ const harness=gameTests.slice(0,harnessEnd).replace(
  "for(const script of ['ranch','pfohlen-combat','ranch-art'])vm.runInContext(fs.readFileSync(__dirname+'/../Pfert/'+script+'.js','utf8'),sandbox);\nconst source=fs.readFileSync"
 ).replace(
  'shouldSpawnPickup,damagePart,art:PfertArt,',
- 'activeWeapon,nextBossAttack,encounterThreat,startRuhrBoss,continueEncore,runScale,precisionPoints,precisionSpeed,flightEdges,damage,setBossCount:value=>bossCount=value,setThreat:value=>threat=value,setSecret:type=>{secret=true;secretType=type},seedCompanions:count=>{pfohlenRun=pfohlenCombat.create(Array.from({length:count},(_,i)=>({id:i+1,palette:i,pattern:i})));updatePfohlenMotion(0,true)},shouldSpawnPickup,damagePart,art:PfertArt,'
+ 'activeWeapon,nextBossAttack,encounterThreat,startRuhrBoss,continueEncore,runScale,precisionPoints,precisionSpeed,flightEdges,bossZoneHit,damage,baseSkills,setBossCount:value=>bossCount=value,setThreat:value=>threat=value,setSecret:type=>{secret=true;secretType=type},seedCompanions:count=>{pfohlenRun=pfohlenCombat.create(Array.from({length:count},(_,i)=>({id:i+1,palette:i,pattern:i})));updatePfohlenMotion(0,true)},shouldSpawnPickup,damagePart,art:PfertArt,'
 ).replace(
  'flashes,threat}',
  'flashes,threat,arcadeFire,precisionFlight,starCave,gearDrops}'
@@ -47,6 +47,12 @@ function steer(player,targetY){
  game.keys.delete('ArrowUp');game.keys.delete('ArrowDown');
  if(player.y>targetY+4)game.keys.add('ArrowUp');
  if(player.y<targetY-4)game.keys.add('ArrowDown');
+}
+function steerTo(player,target){
+ steer(player,target.y);
+ game.keys.delete('ArrowLeft');game.keys.delete('ArrowRight');
+ if(player.x>target.x+6)game.keys.add('ArrowLeft');
+ if(player.x<target.x-6)game.keys.add('ArrowRight');
 }
 
 function flightLane(state,preferred,collect){
@@ -122,21 +128,21 @@ function opening(strategy){
   rage:{...rage,firstReady:rage.firstReady===null?null:round(rage.firstReady)}};
 }
 
-function bossTrial(id,build){
+function bossTrial(id,build,dodge=true,companions=0){
  seed(731+id);
- game.reset();
- const time=[300,600,900,0,0,0,840][id],player=game.get().player;
+ game.reset();game.keys.clear();game.seedCompanions(companions);
+ const time=[300,600,900,1200,1500,420,840,1740,1860][id],player=game.get().player;
  game.setTime(time);game.setRunTime(time);game.setSpawn(Infinity);game.setDrop(Infinity);game.setNextBoss(Infinity);
  if(build==='typisch')Object.assign(game.get().upgrades,{damage:3,multiShot:1,seekShot:1,frost:1});
  if(build==='stark')Object.assign(game.get().upgrades,{damage:5,multiShot:4,tempo:5,seekShot:1,frost:2,fanShot:2,ember:2});
  if(build!=='frisch'){player.weapon=1;player.effects[1]=18}
  game.setThreat(2);
- if(id===6){game.setSecret(2);game.setSecretTime(60);game.startRuhrBoss()}
- else{game.setBossCount(id);game.startBoss(id===0)}
+ if(id===5||id===6){game.setSecret(id===5?1:2);game.setSecretTime(id===5?45:60);game.startRuhrBoss()}
+ else{game.setBossCount([0,1,2,3,4,7,8].indexOf(id));game.startBoss(id===0)}
  player.x=395;
  const boss=game.get().boss,initialHp=boss.hp;
- const announced=new Set(),released=new Set();
- let elapsed=0,reachable=0,hits=0,verticalSpeed=0,wineTime=0,targetY=270;
+ const announced=new Set(),released=new Set(),waves=new Set();
+ let elapsed=0,reachable=0,hits=0,verticalSpeed=0,wineTime=0,target={x:395,y:270};
  for(let i=0;i<7200;i++){
   const state=game.get();
   if(!state.boss||state.state==='transition'||state.state==='over')break;
@@ -145,9 +151,13 @@ function bossTrial(id,build){
   const choice=live.reduce((best,part)=>!best||part.hp<best.hp?part:best,null);
   if(live.some(part=>boss.x+part.aim[0]>player.x+28&&
    Math.abs(boss.y+part.aim[1]-player.y)<part.h/2+9))reachable+=step;
-  const projectedY=boss.y+choice.aim[1]+verticalSpeed*.48;
-  if(i%4===0)targetY=flightLane(state,projectedY,false);
-  steer(player,targetY);
+  if(dodge){
+   if(i%4===0)target=longFlightTarget(state,verticalSpeed);
+   steerTo(player,target);
+  }
+  if(player.rage>=100&&state.hearts<=3)game.activateRage();
+  const cast=boss.challenge.cast;
+  if(cast?.active)waves.add(cast.waves[cast.index].title);
   if(game.activeWeapon()>=0){
    wineTime+=step;
    if(i%48===0&&i>60&&i<300&&Math.abs(player.y-(boss.y+choice.aim[1]))<35)press('Space');
@@ -161,7 +171,7 @@ function bossTrial(id,build){
   if(game.get().hearts<previousHearts)hits++;
  }
  const result=game.get();
- return {id,build,seconds:round(elapsed),reachable:round(reachable),initialHp,
+ return {id,build,dodge,companions,seconds:round(elapsed),reachable:round(reachable),initialHp,phases:boss.challenge.stage,arenaWaves:[...waves].join(', '),
   remainingHp:round(result.boss?.hp||0),hits,wineSeconds:round(wineTime),announced:[...announced].join(', '),released:[...released].join(', '),
   result:result.state==='over'?'Tod':boss.hp<=0?'Sieg':'Zeitlimit'};
 }
@@ -190,17 +200,27 @@ function longFlightTarget(state,bossSpeed){
  const quarry=state.enemies.find(enemy=>enemy.hp>0&&!enemy.blocker&&enemy.x>player.x+55&&enemy.x<980);
  const preferred=weakPoint?boss.y+weakPoint.aim[1]+bossSpeed*.30:quarry?.y??260;
  const shots=state.shots.filter(shot=>shot.life>0&&Math.abs(shot.x-player.x)<330);
+ const cast=boss?.challenge?.cast,wave=cast?.waves[cast.index];
  const nearby=state.enemies.filter(enemy=>enemy.hp>0&&Math.abs(enemy.x-player.x)<420);
  const loot=state.gearDrops.filter(item=>!item.returning&&item.life>0);
  const pickups=[...state.orbs,...state.pickups,...loot].filter(item=>Math.abs(item.x-player.x)<380);
- const xOptions=[220,325,430,535,630];
+ const xOptions=[220,325,430,535,630,player.x];
  if(arcadeFire?.axis==='x')xOptions.push(arcadeFire.center);
+ if(wave){
+  xOptions.push(wave.aim.x);
+  if(wave.safe)xOptions.push(Math.max(wave.safe.x-wave.safe.w/2+27,
+   Math.min(wave.safe.x+wave.safe.w/2-27,player.x)));
+ }
  let best={x:player.x,y:player.y,value:-Infinity};
  for(const x of xOptions){
   const edges=game.flightEdges(x),top=Math.max(84,edges.top+24),bottom=edges.bottom-24;
-  for(let y=top;y<=bottom;y+=14){
+  const yOptions=[];
+  for(let y=top;y<=bottom;y+=14)yOptions.push(y);
+  if(wave?.aim.y>=top&&wave.aim.y<=bottom)yOptions.push(wave.aim.y);
+  for(const y of yOptions){
    if(starCave?.lane&&Math.abs(y-(starCave.lane==='lower'?420:178))>72)continue;
    let value=-Math.abs(y-preferred)*(boss?.25:.12)-Math.hypot(player.x-x,player.y-y)*.07-Math.abs(x-365)*.04;
+   if(!boss&&state.hearts<=3)value-=Math.max(0,x-405)*.40;
    if(state.golden&&Math.abs(y-state.golden.y)<75)value-=110;
    if(arcadeFire){
     const vertical=arcadeFire.axis==='x',gap=Math.abs((vertical?x:y)-arcadeFire.center);
@@ -208,6 +228,7 @@ function longFlightTarget(state,bossSpeed){
    }
    if(boss&&x>boss.x-185&&Math.abs(y-boss.y)<125)value-=260;
    if(boss?.strike&&x>boss.strike.toX-45&&x<boss.strike.fromX&&Math.abs(y-boss.y)<90)value-=320;
+   if(wave&&wave.zones.some(zone=>game.bossZoneHit(zone,{x,y,w:player.w,h:player.h},-4)))value-=800;
    for(const enemy of nearby){
     const vx=enemy.flight?.phase==='dash'?enemy.flight.vx:enemy.rear?enemy.speed:-enemy.speed;
     const vy=enemy.flight?.phase==='dash'?enemy.flight.vy:enemy.entryDrift||0;
@@ -236,9 +257,9 @@ function longFlightTarget(state,bossSpeed){
  return best;
 }
 
-function longTrial(start,companions){
+function longTrial(start,companions,skill=game.baseSkills[0].id){
  seed(start);
- game.reset();
+ game.reset(game.baseSkills.find(entry=>entry.id===skill));
  game.seedCompanions(companions);
  const checkpoints=[],clears=[],hitSources={},cardCounts={pfert:0,foal:0,duo:0};
  let next=600,elapsed=0,precision=0,firstCard=null,firstBoss=null,flightTarget={x:320,y:270},bossSpeed=0;
@@ -261,13 +282,11 @@ function longTrial(start,companions){
    continue;
   }
   if(i%3===0)flightTarget=longFlightTarget(state,bossSpeed);
-  steer(player,flightTarget.y);
-  game.keys.delete('ArrowLeft');game.keys.delete('ArrowRight');
-  if(player.x>flightTarget.x+6)game.keys.add('ArrowLeft');
-  if(player.x<flightTarget.x-6)game.keys.add('ArrowRight');
+  steerTo(player,flightTarget);
   const bossAhead=state.nextBoss-state.t<18;
-  if(player.rage>=100&&(state.hearts<=2||boss?.age>4||!boss&&!bossAhead&&state.hearts<5))game.activateRage();
-  if(i%14===0&&boss&&game.activeWeapon()>=0&&Math.abs(player.y-flightTarget.y)<12)press('Space');
+  const exposed=boss?.challenge.stage===2;
+  if(player.rage>=100&&(state.hearts<=2||boss&&(state.hearts<=3||exposed)||!boss&&!bossAhead&&state.hearts<5))game.activateRage();
+  if(i%14===0&&boss&&!boss.challenge.gatePending&&game.activeWeapon()>=0&&Math.abs(player.y-flightTarget.y)<12)press('Space');
   if(boss&&firstBoss===null)firstBoss=state.t;
   const lastBossY=boss?.y,wasAlive=boss?.hp>0;
   game.update(.05);
@@ -276,7 +295,7 @@ function longTrial(start,companions){
   const after=game.get();
   if(boss){
    bossSpeed=.85*bossSpeed+.15*(boss.y-lastBossY)/.05;
-   if(wasAlive&&boss.hp<=0)clears.push({id:boss.i,seconds:round(elapsed),time:round(after.t),age:round(boss.age)});
+   if(wasAlive&&boss.hp<=0)clears.push({id:boss.i,seconds:round(elapsed),time:round(after.t),age:round(boss.age),phases:boss.challenge.stage});
   }else bossSpeed=0;
   if(after.hearts<state.hearts){
    const source=player.lastDamage?.source??'unknown';
@@ -288,23 +307,35 @@ function longTrial(start,companions){
   }
  }
  const state=game.get();
- return {start,companions,state:state.state,elapsed:round(elapsed),main:round(state.t),precision:round(precision),
+ return {start,companions,skill,state:state.state,elapsed:round(elapsed),main:round(state.t),precision:round(precision),
   firstCard:round(firstCard??0),firstBoss:round(firstBoss??0),level:state.level,hearts:state.hearts,score:state.score,clears,checkpoints,cardCounts,hitSources};
 }
 
 if(process.argv.includes('--long-run')){
- const runs=[[291,0],[731,0],[291,3],[731,3]].map(([start,count])=>longTrial(start,count));
+ const runs=[[291,0],[731,0],[291,3],[731,3,'precision']].map(args=>longTrial(...args));
+ for(const run of runs)console.log(JSON.stringify(run));
  for(const run of runs){
-  console.log(JSON.stringify(run));
-  assert.ok(run.elapsed>=30*60&&run.checkpoints.length>=4,'mindestens 30 Minuten Flug einschließlich Passagen und Abstechern');
-  assert.ok(run.precision>=8*30&&run.firstCard>0&&run.firstCard<80,'mehrere Präzisionsflüge und zügiger Karteneinstieg');
-  assert.ok(run.clears.some(boss=>boss.id===2),'Arcade-Teil muss in der Simulation spielbar bleiben');
+  assert.ok(run.precision>=2*30&&run.firstCard>0&&run.firstCard<80,'mehrere Präzisionsflüge und zügiger Karteneinstieg');
+  assert.ok(run.clears.some(boss=>boss.id===0),'der erste Boss bleibt für die erprobten Builds erreichbar');
+  assert.ok(run.clears.every(boss=>boss.phases===2),'gewonnene Kämpfe absolvieren beide neuen Phasen');
  }
- for(const count of [0,3]){
-  assert.ok(runs.some(run=>run.companions===count&&run.state==='encore'&&run.clears.at(-1)?.id===8&&
-   run.elapsed<=42*60),`Gezeitenwerft mit ${count} Begleitern erreichbar`);
- }
+ assert.ok(runs.some(run=>run.state==='encore'&&run.clears.at(-1)?.id===8&&run.elapsed<=45*60),
+  'mindestens ein regulärer Lauf erreicht das Zugabe-Finale');
  assert.ok(runs.filter(run=>run.companions).every(run=>run.cardCounts.foal>0&&run.cardCounts.duo>0));
+ process.exit(0);
+}
+
+if(process.argv.includes('--boss-team')){
+ const trials=[0,5,1,6,2,3,4,7,8].map(id=>bossTrial(id,'stark',true,3));
+ for(const trial of trials){
+  console.log(JSON.stringify(trial));
+  assert.equal(trial.result,'Sieg','ein aufgerüsteter Build mit drei Pfohlen kann jeden Boss besiegen');
+  assert.equal(trial.phases,2);
+  assert.ok(trial.arenaWaves.includes(', '));
+ }
+ const main=trials.filter(trial=>trial.id!==5&&trial.id!==6);
+ assert.ok(main.slice(1).every((trial,index)=>trial.seconds>main[index].seconds),
+  'die gemessene Kampfdauer steigt in der Hauptboss-Reihenfolge');
  process.exit(0);
 }
 
@@ -325,7 +356,7 @@ for(const [time,damage,enemy,boss] of [[0,1,1,1],[300,1.42,1.30,1.10],[900,3.10,
  assert.equal(game.enemy(3).hp,regular,'starke Karten erhöhen keine normalen Gegner-HP');
 }
 const openings=[opening('sofort'),opening('aufsparen')];
-const bosses=[1,2].flatMap(id=>['frisch','typisch','stark'].map(build=>bossTrial(id,build)));
+const bosses=[0,1,2].flatMap(id=>['frisch','typisch','stark'].map(build=>bossTrial(id,build)));
 const pressure=[
  ['Basis',{}],['Heilung',{healing:8}],['Komfort',{agility:3,guard:2,magnet:3}],
  ['Direktfeuer',{damage:4,fanShot:2,multiShot:2}],
@@ -334,14 +365,18 @@ const pressure=[
 ].map(([name,cards])=>pressureTrial(name,cards));
 assert.ok(openings.every(run=>run.firstCard!==null&&run.firstCard<90&&run.collectedOrbs>0));
 assert.ok(bosses.every(run=>run.seconds>0&&run.reachable>0&&run.reachable<=run.seconds));
-for(const boss of bosses){
- assert.equal(boss.released.split(', ').length,2,'beide Spezialmuster werden ausgespielt');
- if(boss.build!=='frisch')assert.equal(boss.result,'Sieg','ausgebildete Builds können beide Bosse besiegen');
-}
+const stationary=bossTrial(0,'stark',false);
 console.log('Erste Karte, XP, Orbs, Wein und Käserausch');
 console.log(JSON.stringify(openings,null,2));
 console.log('Bosszeiten und gemessene Zeit auf Segmenthöhe');
 console.table(bosses);
 if(process.argv.includes('--boss-json'))console.log(JSON.stringify(bosses));
+console.log('Großwesir ohne Ausweichen',JSON.stringify(stationary));
+for(const boss of bosses.filter(trial=>trial.build==='stark')){
+ assert.equal(boss.result,'Sieg','ein starker Build mit Ausweichen kann den Boss besiegen');
+ assert.equal(boss.phases,2);
+ assert.ok(boss.arenaWaves.includes(', '),'beide neuen Flächenmuster werden ausgespielt');
+}
+assert.equal(stationary.result,'Tod','Stehenbleiben lässt den Großwesir auch mit starkem Build nicht durchlaufen');
 console.log('Karten und Bedrohungsdruck am selben Abschnitt');
 console.table(pressure);

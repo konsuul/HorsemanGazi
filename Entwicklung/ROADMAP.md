@@ -4,11 +4,11 @@ Die Einträge nennen die Urheberschaft. Vorschläge sind keine Zusage zur Umsetz
 
 Jeder Punkt hat eine feste ID direkt über seinem Eintrag. IDs beim Ergänzen, Verschieben oder Erledigen nicht neu vergeben. Unterpunkte nutzen die Eltern-ID mit eigener Endnummer (z. B. `2.2.1`). Offene Anforderungen und Restprüfungen stehen beim zugehörigen Punkt oder unter einer stabilen Unter-ID. Fertige Umsetzungen werden im selben Änderungspaket abgehakt und mit ihrer Urheberschaft ins [Archiv](ROADMAP_done.md) verschoben.
 
-## Abgleich für Version 1.5.0
+## Abgleich für Version 1.6.0
 
 | Bereich | Stand im Repository | Offene Abnahme |
 | --- | --- | --- |
-| Hauptflug | Gemischte Wellen, Basar, Höhlengabel, vier Präzisionsrouten, sieben Hauptbosse und zwei Ruhrpott-Abstecher sind spielbar. Die Zugabe bekommt an der Gezeitenwerft eine freiwillige Wertung. | Lesbarkeit und Spielgefühl im Browser, offene Einzelprüfungen unten. |
+| Hauptflug | Gemischte Wellen, Basar, Höhlengabel, vier Präzisionsrouten, sieben Hauptbosse und zwei Ruhrpott-Abstecher sind spielbar. Die neun Bosse haben eigene Arenaangriffe und zwei feste Lebensschwellen für die Phasenwechsel. | Lesbarkeit und Schwierigkeitsgefühl im Browser, offene Einzelprüfungen unten. |
 | Ranch | Einmaliger Eifund im Run, gespeicherte Brut, Aufzucht, Berufe, Expeditionen und Fame-Zugang sind vorhanden. | Typischer Aufwand bis zum Schlupf und bis zur Fame-Schwelle. Der spielbare Inhalt hinter dem Stage-3-Zugang bleibt offen. |
 | Pfohlen | Null bis drei Begleiter, eigene Talente, vier erbliche Schusstypen sowie 14 Einzel- und Duokarten sind angebunden. | Grafische Abnahme und Laufbalance mit unterschiedlichen Aufstellungen. |
 | Wertung | Arcade und Zugabe haben getrennte Bestzeiten je Basisskill. | GitHub-Abnahme der vorhandenen Wertungstests. |
@@ -108,7 +108,11 @@ Stage 1 bleibt als manueller Pfert-Run spielbar. Stage 2 baut darauf auf: **Eier
 
 #### 3.1
 
-- [ ] **Boss-Balancing mit drei Builds prüfen.** Der Vergleich in 1.5.0 erfasst für Sultan und Pascha die Zeit bis zur Entscheidung, verlorene Herzen und die tatsächlich ausgespielten Muster. Typischer und starker Build besiegen beide Bosse. In allen sechs Messungen feuern beide Spezialmuster ab. GitHub- und Browser-Abnahme ausstehend. [Messwerte und Aufbau](ARCHITEKTUR.md#reproduzierbare-balancemessung)
+- [ ] **Boss-Balancing mit drei Builds prüfen.** Das Profil für 1.6.0 erfasst für Großwesir, Sultan und Pascha Zeit, Herzverluste und Arenaangriffe. Der typische Build mit Ausweichlogik besiegte sie nach 59,9, 61,1 und 64,4 Sekunden. Der starke Build verlor gegen den Großwesir, wenn er auf seiner Spur blieb. GitHub- und Browser-Abnahme ausstehend. [Messwerte und Aufbau](ARCHITEKTUR.md#reproduzierbare-balancemessung)
+
+##### 3.1.1
+
+- [ ] **Bossleiter mit anspruchsvollen Phasen ausbauen (Konsuul).** Der Großwesir setzt den Einstieg mit gemischten Druck- und Glutwellen sowie einem Kernfenster nach den Panzerphasen. Spätere Ränge verschärfen Takt und Ausweichräume. Alle neun Profile, fünf Schadensarten, angekündigte und aktive Zonen, beide Panzerphasen und der Schutz vor Phasensprüngen sind lokal geprüft. Das starke Profil mit drei Pfohlen besiegte alle neun Bosse einzeln. Die vollständigen Dreierläufe endeten früher als die Sololäufe. Praktische Schwierigkeit und GitHub-Abnahme bleiben zu prüfen. [Arenaangriffe und Panzerphasen](ARCHITEKTUR.md#arenaangriffe-und-panzerphasen)
 
 #### 3.2
 

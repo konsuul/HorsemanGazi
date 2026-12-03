@@ -183,7 +183,7 @@ assert.equal(a.get().bullets.length,7);
 if(process.argv.includes('--seek-hit'))process.exit(0);
 if(process.argv.includes('--rockets')){testRocketPickup();testBossRocketTarget();console.log('OK: Fünf Suchraketen, doppelter Schaden und Bosssegment-Zielwahl.');process.exit(0)}
 reset();a.get().pickups.push({x:135,y:270,w:30,h:42,i:16});a.update(.01);assert.equal(a.get().player.verticalWine,10);shoot();let vertical=a.get().bullets.filter(b=>b.verticalWine);assert.equal(vertical.length,2);assert.ok(vertical[0].vy<0&&vertical[1].vy>0);a.get().player.effects[1]=5;a.get().player.weapon=1;a.get().bullets.length=0;shoot();assert.ok(a.get().bullets.every(b=>!b.verticalWine),'keine Zusatzschüsse mit Weinwaffe');a.get().player.effects[1]=0;a.update(10);assert.equal(a.get().player.verticalWine,0);a.get().bullets.length=0;shoot();assert.ok(a.get().bullets.every(b=>!b.verticalWine),'Effekt endet nach zehn Sekunden');
-function defeatBoss(){const count=a.get().boss.parts.length;for(let i=0;i<count;i++){const q=a.get(),p=q.boss.parts[i];p.hp=1;q.bullets.push(bullet(q.boss.x+p.aim[0],q.boss.y+p.aim[1]));a.update(.01);if(i<count-1){assert.ok(a.get().boss,'Boss bleibt bis zum letzten Bereich');assert.equal(a.get().boss.parts[i].hp,0,'Bereich '+i+' besiegt')}}if(a.get().state!=='transition')assert.equal(a.get().boss,null)}
+function defeatBoss(){const boss=a.get().boss;if(boss.challenge)boss.challenge.stage=2;const count=boss.parts.length;for(let i=0;i<count;i++){const q=a.get(),p=q.boss.parts[i];p.hp=1;q.bullets.push(bullet(q.boss.x+p.aim[0],q.boss.y+p.aim[1]));a.update(.01);if(i<count-1){assert.ok(a.get().boss,'Boss bleibt bis zum letzten Bereich');assert.equal(a.get().boss.parts[i].hp,0,'Bereich '+i+' besiegt')}}if(a.get().state!=='transition')assert.equal(a.get().boss,null)}
 for(const [key,index] of [['Numpad2',0],['Numpad3',1],['Numpad4',2],['Numpad5',3],['Numpad6',4],['Numpad7',5],['Numpad8',6],['Numpad9',0]]){debugReset();events.keydown({code:key,repeat:false,preventDefault:noop});assert.equal(a.get().boss.i,index,'Debug-Bosssprung '+key)}
 function finishTransition(){assert.equal(a.get().state,'transition');const before=a.get();const t=before.t,run=before.runTime,secretTime=before.secretTime,orb=before.orbs[0],x=orb?.x;press();a.pollGamepad();a.update(.75);a.renderTransition();a.update(.74);assert.equal(a.get().t,t);assert.equal(a.get().runTime,run);assert.equal(a.get().secretTime,secretTime);assert.equal(orb?.x,x);assert.equal(a.get().player.charging,false);assert.equal(a.get().state,'transition');a.update(.02);a.renderTransition();assert.equal(a.get().transition.switched,true);assert.equal(a.get().player.inv,2);a.update(1.48);assert.equal(a.get().state,'transition');a.update(.01);assert.equal(a.get().state,'playing');assert.equal(a.get().player.inv,2);release();assert.equal(a.get().player.charging,false)}
 
@@ -241,6 +241,7 @@ for(const type of [0,1]){
  a.update(.01);
  assert.ok(a.get().shots.length>0);
  assert.equal(encounter.warning,0);
+ encounter.challenge.stage=2;
  for(const part of encounter.parts)a.damagePart(part,part.max*.51,encounter.x,encounter.y);
  assert.ok(encounter.parts.every(part=>part.flash>0));
  a.update(.01);
@@ -301,6 +302,7 @@ for(const [key,index,x,signature] of [
  assert.ok(a.get().shots.length>0);
  assert.equal(a.get().shots.some(signature),false);
  a.get().shots.length=0;
+ current.challenge.stage=2;
  for(const part of current.parts)a.damagePart(part,part.max*.51,current.x,current.y);
  const initialY=current.y;
  a.update(.05);
@@ -854,6 +856,7 @@ for(const weapon of [-1,3]){
  reset();a.startBoss();
  const boss=a.get().boss;
  const outer=boss.parts.reduce((best,part)=>Math.abs(part.aim[1])>Math.abs(best.aim[1])?part:best);
+ boss.challenge.stage=2;
  for(const part of boss.parts)if(part!==outer)a.damagePart(part,part.hp,boss.x,boss.y);
  boss.fire=999;
  a.get().player.effects[3]=weapon===3?10:0;
@@ -898,6 +901,7 @@ for(const weapon of [-1,3]){
  a.update(.05);
  assert.ok(boss.x>startX-720);
  a.get().player.x=900;
+ boss.challenge.stage=2;
  for(const part of boss.parts)a.damagePart(part,part.hp,boss.x,boss.y);
  assert.equal(a.get().boss,null);
  a.setTime(100);

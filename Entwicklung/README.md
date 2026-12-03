@@ -101,6 +101,8 @@ Käsereifung multipliziert den Schaden je Rang mit 1,24. Der Flugbonus in der An
 
 Bei 1:34 beginnt der erste 30-sekündige Präzisionsflug. Jeweils nach drei weiteren Hauptspielminuten ist der nächste fällig. Die Strecken wechseln zwischen Hafenslalom, Steigflug in Etappen, Sturzflug mit Abfangen und tiefen sowie hohen Etagen. Laufende Sonderbegegnungen haben Vorrang. Eine Passage ohne Wandkontakt füllt ein Herz auf. Danach setzt der Hauptflug mit seinen Begegnungen und Funden fort.
 
+Im Bosskampf zeigt der Balken unter den Segmenten die nächste Arenawelle an. Wechsle vor dem Einschlag in die freie Spur oder aus dem markierten Feld. Beim Übergang zwischen Kampfphasen hält der Panzer des Bosses Treffer ab, bis die Wellen vorbei sind. Am Großwesir kannst du anschließend den hervorgehobenen Kern treffen. Spätere Bosse zeigen das nächste Ausweichfeld einer Wellenfolge zusätzlich gestrichelt an.
+
 Im Hauptspiel erscheint außerhalb von Bosskämpfen alle 45 bis 65 Sekunden eines von drei Power-ups. Alle drei kommen pro Durchgang in gemischter Reihenfolge vor.
 
 - **Suchraketen** füllen auf fünf kreisende Raketen auf. Sie sind doppelt so breit und hoch und besitzen eine Raketensilhouette mit Spitze und Heckflossen. Jede Rakete verursacht vor weiteren Boni das Sechsfache des Standardschadens. Sobald ein sichtbarer Gegner oder ein lebendes Bosssegment höchstens 200 Pixel entfernt ist, startet eine Rakete. Zwischen Starts liegen mindestens 0,6 Sekunden. Ladungen bleiben bei Gebietswechseln erhalten.

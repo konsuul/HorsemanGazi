@@ -34,6 +34,24 @@ vm.runInContext(read('game.js').replace('})();',`globalThis.check={
 const a=sandbox.check;
 
 {
+ const zone={x:400,y:220,w:120,h:60};
+ const safe={x:280,y:340,w:96,h:128};
+ const waves=[{element:'fire',duration:.88,zones:[zone]},{safe}];
+ const cast={waves,index:0,elapsed:.6,warning:1,active:false};
+ for(const reduced of [false,true]){
+  for(const active of [false,true]){
+   const ctx=makeContext(),rects=[],previews=[];
+   ctx.rect=(...args)=>rects.push(args);
+   ctx.strokeRect=(...args)=>previews.push(args);
+   a.art.bossHazards(ctx,{...cast,active},reduced,true);
+   assert.deepEqual(rects,[[0,62,960,478],[340,190,120,60]],'Zeichnung folgt in allen Zuständen der Trefferfläche');
+   assert.deepEqual(previews,[[237,281,86,118]],'das nächste sichere Feld hat einen eigenen Umriss');
+   assert.ok(ctx.calls.some(call=>call[0]==='stroke'&&call[1]==='#ff9b60'));
+  }
+ }
+}
+
+{
  const pilot={x:170,y:260,effects:[],inv:1.75};
  const regular=makeContext(),quiet=makeContext();
  let regularSprites=0,quietSprites=0;

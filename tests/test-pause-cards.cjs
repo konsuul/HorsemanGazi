@@ -179,6 +179,7 @@ const cues=[];
 vm.runInContext('PfertSound.play=kind=>recordCue(kind)',Object.assign(sandbox,{recordCue:kind=>cues.push(kind)}));
 a.reset();a.startBoss();
 const boss=a.get().boss;
+boss.challenge.stage=2;
 for(const part of boss.parts.slice(0,-1))a.damagePart(part,part.hp,0,0);
 assert.equal(cues.filter(cue=>cue==='bossClear').length,0);
 for(let i=0;i<2;i++)a.damagePart(boss.parts.at(-1),boss.parts.at(-1).hp,0,0);
@@ -215,6 +216,7 @@ console.log('OK: Pausen, Portal, Kartenangebote, Rundenabbruch, Herzverlust und 
 for(const input of ['click','Escape','Enter','controller']){
  a.reset();a.startBoss();a.startBoss();a.startBoss();
  const victoryBoss=a.get().boss;
+ victoryBoss.challenge.stage=2;
  for(const part of victoryBoss.parts)a.damagePart(part,Infinity,0,0);
  assert.equal(a.get().state,'encore');
  assert.match(dom.overlay.innerHTML,/id="victory-home"/);

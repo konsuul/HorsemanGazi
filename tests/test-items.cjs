@@ -50,7 +50,7 @@ vm.runInContext(read('game.js').replace(/\}\)\(\);\s*$/, `
   isolate:()=>{spawn=999;drop=999;nextRareEnemy=999;blockerPatrolDelay=999;player.autoCooldown=Infinity},
   mainBoss:index=>{bossCount=index;startBoss()},
   secretBoss:type=>{secret=true;secretType=type;startRuhrBoss()},
-  defeatSegment:part=>{try{damagePart(part,part.hp,boss.x,boss.y)}catch(error){if(error!==transitionInterrupt)throw error}},
+  defeatSegment:part=>{boss.challenge.stage=2;try{damagePart(part,part.hp,boss.x,boss.y)}catch(error){if(error!==transitionInterrupt)throw error}},
   setHearts:value=>{hearts=value},
   setXp:value=>{xp=value}
  };

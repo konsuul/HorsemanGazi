@@ -11,6 +11,8 @@ const suites=readdirSync(__dirname)
 // These cases run only when their suite is called with the corresponding option.
 const targetedCases=[
  ['test-balance-profile.cjs','--long-run'],
+ ['test-balance-profile.cjs','--boss-team'],
+ ['test-encounters.cjs','--boss-challenges'],
  ['test-game.cjs','--boomerang'],
  ['test-encounters.cjs','--telegraphs'],
  ['test-encounters.cjs','--formation'],

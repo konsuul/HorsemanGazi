@@ -1634,6 +1634,7 @@ function startDebugRun(){
 function debugBossJump(which,machine=false){
  boss=null;golden=null;bullets=[];beams=[];orbs=[];bossPickups=[];pickups=[];
  cancelCharge();player.inv=2;
+ player.bossChillUntil=player.bossShockUntil=player.bossDreadUntil=0;
  if(which<=6||which===9){
   secret=false;secretType=0;secretTime=0;
   bossCount=machine?which+3:which===9?0:which-2;
@@ -1923,6 +1924,7 @@ function damage(base,hasWine=activeWeapon()>=0,applyGearDamage=true){
 }
 function heartsAfterHealing(amount,multiplier=1){
  if(owns('V3-23')&&hearts<=2)amount=Math.round(amount)*.5;
+ if(player?.bossDreadUntil>runTime)multiplier*=.5;
  return Math.min(maxHearts(),hearts+amount*multiplier);
 }
 function heal(amount,multiplier){hearts=heartsAfterHealing(amount,multiplier)}
@@ -2346,7 +2348,11 @@ function pfohlenAim(unit){
   target=bossAimPoint(unit.x,unit.y);
   if(target&&!boss.strike&&!boss.encounter?.cue){
    const travel=Math.min(.8,(target.x-unit.x)/speed);
-   target.y+=clamp(bossFlightY(boss.age+travel)-bossFlightY(boss.age),-65,65);
+   const course=boss.challenge?.course;
+   if(course&&!boss.challenge.cast){
+    const position=bossCoursePosition(course,course.elapsed+travel);
+    target.x+=position.x-boss.x;target.y+=clamp(position.y-boss.y,-65,65);
+   }
   }
  }
  return target&&aimVisible(target)?clamp(Math.atan2(target.y-unit.y,target.x-unit.x),-angle,angle):0;
@@ -3213,10 +3219,18 @@ bossSpecials.push([
  ['Schleusentor','#83e5d2',({lane})=>[[-95,95],[-55,55]].map(offsets=>offsets.map(d=>[900,lane+d,-170,0,'mine',{burstAt:1.65,burstCount:3,direction:-1}]))],
  ['Kielwasser','#ffca83',({lane})=>[-1,1].map(s=>[-70,0,70].map(d=>[900,lane+d,-215,s*65,'mortar',{gravity:-s*48}]))]
 ]);
+const bossVolleyDecks=bossAttackPatterns.map((moves,i)=>[...moves,...bossSpecials[i]]);
 function nextBossAttack(b){
- const attacks=bossAttackPatterns[b.i];
- const index=(b.volleyIndex||0)%(attacks.length+2);
- return attacks[index]??bossSpecials[b.i][index-attacks.length];
+ const index=b.volleyIndex||0,opening=bossVolleyDecks[b.i];
+ const challenge=b.challenge;
+ if(!challenge||index<opening.length)return opening[index%opening.length];
+ if(!challenge.volleys.length){
+  challenge.volleys=shuffled(opening);
+  if(challenge.volleys[0]===challenge.lastVolley){
+   [challenge.volleys[0],challenge.volleys[1]]=[challenge.volleys[1],challenge.volleys[0]];
+  }
+ }
+ return challenge.volleys[0];
 }
 function enemyAim(e){return e.fireAlongLane?{x:0,y:e.y}:e.aimTarget||player}
 function hostileVolley(type,x,y,target,strong){
@@ -3360,7 +3374,9 @@ function burstHostileShot(shot){
  }
 }
 
-const damageCauses={contact:'Gegnerkontakt',projectile:'Feindgeschoss',boss:'Bosskontakt',strike:'Bossvorstoß',arcade:'Umgebungsgefahr',precisionWall:'Mauer im Präzisionsflug'};
+const damageCauses={contact:'Gegnerkontakt',projectile:'Feindgeschoss',boss:'Bosskontakt',strike:'Bossvorstoß',
+ arcade:'Umgebungsgefahr',precisionWall:'Mauer im Präzisionsflug','boss-impact':'Druckschlag',
+ 'boss-fire':'Glutfläche','boss-frost':'Frostfeld','boss-lightning':'Blitzgitter','boss-chaos':'Chaosfeld'};
 const slipstreamWindow=2.5,slipstreamReload=1.5;
 function podReload(){
  const reduction=.09*metaCount('V2',[5,10])+.03*(metaCount('V2',[11,12,14,15,17,18,19])+2*Number(owns('V2-21')));
@@ -3407,7 +3423,7 @@ function hurt(source,sourceX=player.x,sourceY=player.y,impactShot=null){
   sound('block');showProtection('WEINSCHUTZ');player.effects[2]=0;if(!wall)impact(player.x,player.y,'#ffc3e3',18);
  }else{
   const previousHearts=hearts;
-  sound('hurt');hearts--;if(!wall)impact(player.x,player.y,'#f17765',22);flash=damageFrameTime;
+  sound('hurt');hearts=Math.max(0,hearts-1);if(!wall)impact(player.x,player.y,'#f17765',22);flash=damageFrameTime;
   if(hearts<=0&&owns('V3-20')&&!player.metaLastStand){player.metaLastStand=true;hearts=1;showProtection('LETZTER STAND')}
   if(hearts<previousHearts){
    player.slipstreamCount=0;player.slipstreamFlash=0;
@@ -3417,7 +3433,7 @@ function hurt(source,sourceX=player.x,sourceY=player.y,impactShot=null){
   if(hearts===1&&owns('V3-16')&&!player.metaRecover){player.metaRecover=true;heal(1);showProtection('HERZ REGENERIERT')}
  }
  player.inv=1.5*(1+.06*(metaCount('V3',[11,12,14,15,17,18,19])+2*Number(owns('V3-21')))+.03*metaCount('V2',[1,2,3,4,6,7,8,9]))*(lostHeart?gearFactor('hitProtection'):1);shake=4;if(hearts<=0){
-  const inset=source==='contact'||source==='projectile'?pilotHitInset:0;
+  const inset=source==='contact'||source==='projectile'||source?.startsWith('boss-')?pilotHitInset:0;
   player.fatalFrame={x:player.x,y:player.y,w:player.w-inset,h:player.h-inset,source,
    shot:impactShot?{...impactShot}:null};
   render(true);player.fatalFrame.image=snapshot();
@@ -3634,6 +3650,7 @@ function startBoss(bazaarEncounter=false){
  const base=cycle?176+18*cycle+position*9:(90+i*15)*(openingHealth[i]??1);
  const attackRate=i===1?1.5:1;
  boss=setupSegments({i,x:i===0&&bazaarEncounter?1050:830,y:270,w:150,h:146,hp:0,max:base*runScale('boss'),age:0,fire:1.5/attackRate,warning:0,attackRate});
+ boss.challenge=createBossChallenge(i,cycle);
  if(i===1||i>=7||(bazaarEncounter&&bossCount===0))boss.encounter={phase:1};
  stashBossPickups();
  if(runMode==='regular'&&hearts<=2)reliefPickup(96);
@@ -3655,7 +3672,7 @@ function leaveRuhr(){
  restoreBossPickups();spawn=2;notice=4;player.inv=2;
  noticeText=defeated?'BESIEGT · '+defeated.toUpperCase():'ZURÜCK IN DIE WOLKEN!';
 }
-function startRuhrBoss(){arcadeFire=null;sound('boss');const i=secretType===2?6:5;boss=setupSegments({i,x:830,y:270,w:150,h:146,max:(i===6?155*.30:104)*runScale('boss'),age:0,fire:1.5,warning:0,encounter:{phase:1}});stashBossPickups();enemies=[];shots=[];notice=3;noticeText=bosses[i].toUpperCase()}
+function startRuhrBoss(){arcadeFire=null;sound('boss');const i=secretType===2?6:5;boss=setupSegments({i,x:830,y:270,w:150,h:146,max:(i===6?155*.30:104)*runScale('boss'),age:0,fire:1.5,warning:0,encounter:{phase:1}});boss.challenge=createBossChallenge(i);stashBossPickups();enemies=[];shots=[];notice=3;noticeText=bosses[i].toUpperCase()}
 function vizierGuard(part){return boss?.i===0&&boss.strike&&part.role===1&&part.hp>0}
 function directHitGuard(target,source,isBoss,x,y){
  const moved=source.stepX||source.stepY;
@@ -3773,7 +3790,15 @@ function onHit(b,e,x,y){
 function damagePart(part,amount,x,y,bossFactor=1,pfertAttack=true){
  if(!boss||part.hp<=0)return;
  if(boss.i===0&&boss.breakChoice==='armor'&&part.role===0)amount*=1.6;
- part.hp=Math.max(0,part.hp-amount*bossFactor*(pfertAttack&&part.hp/part.max<.35?1+cardValues.execute(upgrades.execute):1));part.flash=.1;particle(x,y,'#fff0c8',8);if(flashes.length<28)flashes.push({x,y,r:18,life:.09,maxLife:.09});
+ const challenge=boss.challenge;
+ if(challenge?.exposed===part&&challenge.exposedUntil>runTime)amount*=1.30;
+ const finalDamage=amount*bossFactor*(pfertAttack&&part.hp/part.max<.35?1+cardValues.execute(upgrades.execute):1);
+ const threshold=boss.max*(bossGateHealth[challenge?.stage]??0);
+ const damage=Math.min(part.hp,finalDamage,Math.max(0,boss.hp-threshold));
+ if(damage<=0)return;
+ part.hp=Math.max(0,part.hp-damage);
+ if(threshold>0&&boss.hp-damage<=threshold+1e-7)challenge.gatePending=true;
+ part.flash=.1;particle(x,y,'#fff0c8',8);if(flashes.length<28)flashes.push({x,y,r:18,life:.09,maxLife:.09});
  if(part.hp===0){sound('segment',{x});addRage(15,'killRage');score+=500;const life=.55;rings.push({x:boss.x+part.aim[0],y:boss.y+part.aim[1],fracture:true,life,maxLife:life});particle(x,y,'#ffbe7b',18);shake=4;notice=1.5;noticeText='SEGMENT ZERSTÖRT!'}
  if(boss.i===0&&part.hp===0&&!boss.breakChoice&&(part.role===1||part.role===2)){
   boss.breakChoice=part.role===1?'armor':'arm';
@@ -3782,6 +3807,7 @@ function damagePart(part,amount,x,y,bossFactor=1,pfertAttack=true){
  boss.hp=boss.parts.reduce((sum,p)=>sum+p.hp,0);
  if(boss.hp>0)return;
  const defeated=boss;
+ player.bossChillUntil=player.bossShockUntil=player.bossDreadUntil=0;
  flightStats.bosses++;
  if(player.contract===2)settleContract(hearts>=4);
  if(!secret&&runMode==='regular')heal(1);
@@ -3843,11 +3869,159 @@ const bossPhaseProfiles={
  7:{x:745,top:145,bottom:385,opening:2.6,interval:2.25},
  8:{x:765,top:165,bottom:390,opening:3,interval:2.4}
 };
+const bossGateHealth=[.72,.34];
+const bossChallenges=[
+ {rank:0,attacks:[['Teppichschlag','impact','lane'],['Glutfransen','fire','marks']]},
+ {rank:2,attacks:[['Dampfschere','frost','cross'],['Ventilsprung','lightning','switch']]},
+ {rank:4,attacks:[['Grillfuge','fire','switch'],['Salzspieße','impact','cross']]},
+ {rank:5,attacks:[['Gewürzfluch','chaos','marks'],['Staubzange','frost','pocket']]},
+ {rank:6,attacks:[['Torviereck','impact','pocket'],['Zollgitter','lightning','switch']]},
+ {rank:1,attacks:[['Flutlichtkeil','lightning','lane'],['Kurvensprung','impact','marks']]},
+ {rank:3,attacks:[['Schlackeninseln','fire','marks'],['Kälteschott','frost','switch']]},
+ {rank:7,attacks:[['Facettenfolge','lightning','pocket'],['Sternenbruch','chaos','switch']]},
+ {rank:8,attacks:[['Schleusenfolge','frost','pocket'],['Kesselschatten','chaos','pocket']]}
+];
+function createBossChallenge(i,cycle=0){
+ const {rank,attacks}=bossChallenges[i];
+ const pressure=cycle>0?8:rank;
+ return {rank:pressure,attacks,stage:0,gatePending:false,cast:null,nextCast:5.2-pressure*.14,turn:0,
+  volleys:[],lastVolley:null,course:null,anchor:-1};
+}
+function bossRect(x,y,w,h){return {x:x+w/2,y:y+h/2,w,h}}
+function bossGapCenter(position,offset,direction,low,high){
+ const first=clamp(position+direction*offset,low,high);
+ return Math.abs(first-position)>=offset*.7?first:clamp(position-direction*offset,low,high);
+}
+function bossWave(shape,rank,target,direction,index){
+ const gap=172-rank*6,half=gap/2;
+ const centerX=bossGapCenter(target.x,128+rank*3,direction,118,735);
+ const centerY=bossGapCenter(target.y,116,direction,62+half,H-half);
+ const top=centerY-half,bottom=centerY+half;
+ if(shape==='marks'){
+  const radius=49+rank*2;
+  const zones=[0,1,-1].map(offset=>({x:target.x+offset*97,
+   y:clamp(target.y+offset*direction*65,91,511),radius}))
+   .filter(zone=>zone.x+radius>0&&zone.x-radius<W);
+  return {zones,aim:{x:target.x,y:centerY}};
+ }
+ if(shape==='cross'){
+  const width=70+rank*4;
+  return {zones:[bossRect(clamp(target.x-width/2,0,W-width),62,width,H-62),
+   bossRect(0,clamp(target.y-width/2,62,H-width),W,width)],aim:{x:centerX,y:centerY}};
+ }
+ if(shape==='switch'&&index%2===0){
+  const width=222-rank*9,left=centerX-width/2,right=centerX+width/2;
+  return {zones:[bossRect(0,62,left,H-62),bossRect(right,62,W-right,H-62)],
+   safe:bossRect(left,62,width,H-62),aim:{x:centerX,y:target.y}};
+ }
+ const zones=[bossRect(0,62,W,top-62),bossRect(0,bottom,W,H-bottom)];
+ if(shape==='pocket'){
+  const width=228-rank*9,left=centerX-width/2,right=centerX+width/2;
+  zones.push(bossRect(0,top,left,gap),bossRect(right,top,W-right,gap));
+  return {zones,safe:bossRect(left,top,width,gap),aim:{x:centerX,y:centerY}};
+ }
+ return {zones,safe:bossRect(0,top,W,gap),aim:{x:target.x,y:centerY}};
+}
+function startBossChallenge(b){
+ const challenge=b.challenge,{rank,stage,gatePending}=challenge;
+ const first=challenge.turn++%challenge.attacks.length;
+ const count=1+Number(gatePending||stage>0&&rank>=4)+Number(gatePending&&stage>0&&rank>=6);
+ const waves=[];
+ let direction=Math.random()<.5?-1:1,anchor={x:player.x,y:player.y};
+ for(let index=0;index<count;index++){
+  const [title,element,shape]=challenge.attacks[(first+(gatePending?index:0))%challenge.attacks.length];
+  const wave=bossWave(shape,rank,anchor,direction,index);
+  waves.push({...wave,title,element,duration:element==='fire'?.88:.26});
+  anchor=wave.aim;direction=-direction;
+ }
+ const warning=1.48-.055*rank-.07*stage;
+ challenge.cast={waves,index:0,elapsed:0,warning,active:false,touched:false,gate:gatePending};
+ if(gatePending){
+  challenge.course=null;b.delayedVolley=null;
+  shots=[];
+ }
+ b.aimTarget=null;b.cue=null;
+ sound('bossSpecial');
+}
+function bossZoneHit(zone,pilot,inset=pilotHitInset){
+ if(!zone.radius)return zone.w>0&&zone.h>0&&hit(pilot,zone,inset);
+ const dx=Math.max(0,Math.abs(zone.x-pilot.x)-(pilot.w-inset)/2);
+ const dy=Math.max(0,Math.abs(zone.y-pilot.y)-(pilot.h-inset)/2);
+ return dx*dx+dy*dy<zone.radius*zone.radius;
+}
+function applyBossZone(element,zone){
+ const before=hearts;
+ hurt('boss-'+element,zone.x,zone.y);
+ if(hearts>=before||state!=='playing')return;
+ if(element==='frost')player.bossChillUntil=runTime+1.6;
+ if(element==='lightning'){
+  player.podCooldown=Math.max(2.4,player.podCooldown);
+  player.bossShockUntil=runTime+2.4;
+ }
+ if(element==='chaos')player.bossDreadUntil=runTime+2.8;
+}
+function updateBossChallenge(b,dt){
+ const challenge=b.challenge;
+ if(!challenge||b.special)return false;
+ if(!challenge.cast){
+  challenge.nextCast-=dt;
+  if((!challenge.gatePending&&challenge.nextCast>0)||b.x>950)return false;
+  startBossChallenge(b);
+  return true;
+ }
+ const cast=challenge.cast;
+ const wave=cast.waves[cast.index];
+ cast.elapsed+=dt;
+ if(!cast.active&&cast.elapsed>=cast.warning){
+  cast.active=true;cast.elapsed-=cast.warning;sound('bossSpecial');
+ }
+ if(cast.active&&!cast.touched){
+  const zone=wave.zones.find(area=>bossZoneHit(area,player));
+  if(zone){cast.touched=true;applyBossZone(wave.element,zone)}
+ }
+ if(cast.active&&cast.elapsed>=wave.duration){
+  cast.index++;
+  if(cast.index<cast.waves.length){
+   cast.active=false;cast.elapsed=0;cast.touched=false;
+  }else{
+   challenge.cast=null;
+   challenge.nextCast=6.9-challenge.rank*.3-challenge.stage*.45;
+   if(cast.gate){
+    challenge.stage++;challenge.gatePending=false;
+    if(b.i===0){
+     const activeParts=b.parts.filter(part=>part.hp>0);
+     challenge.exposed=activeParts.find(part=>part.role===0)??activeParts[0];
+     challenge.exposedUntil=runTime+4.4;
+    }
+   }
+  }
+ }
+ return true;
+}
+const bossAnchors=[[820,160],[747,231],[863,302],[752,379],[815,408]];
+function bossCoursePosition(course,elapsed){
+ const t=clamp(elapsed/course.duration,0,1),blend=t*t*(3-2*t);
+ return {x:course.x+(course.toX-course.x)*blend,y:course.y+(course.toY-course.y)*blend};
+}
+function moveBoss(b,dt){
+ const challenge=b.challenge;
+ const course=challenge.course;
+ if(!course||course.elapsed>=course.duration+course.dwell){
+  const choices=bossAnchors.map((_,i)=>i).filter(i=>i!==challenge.anchor);
+  challenge.anchor=choices[Math.floor(Math.random()*choices.length)];
+  const [toX,toY]=bossAnchors[challenge.anchor];
+  challenge.course={x:b.x,y:b.y,toX,toY,elapsed:0,duration:rand(.84,1.3)-challenge.rank*.036,
+   dwell:rand(.36,1)-challenge.stage*.10};
+ }
+ challenge.course.elapsed+=dt;
+ Object.assign(b,bossCoursePosition(challenge.course,challenge.course.elapsed));
+}
 function updateBossEncounter(b,dt){
  const encounter=b.encounter;
  if(!encounter)return false;
  const profile=bossPhaseProfiles[b.i];
- if(encounter.phase===1&&b.hp<=b.max/2&&!b.special){
+ if(encounter.phase===1&&b.hp<=b.max/2&&!b.special&&!b.challenge?.cast){
+  if(b.challenge)b.challenge.course=null;
   Object.assign(encounter,{phase:2,elapsed:0,fromX:b.x,fromY:b.y,toY:b.y<270?profile.bottom:profile.top});
  }
  const arrival=bossWarningTime+bossTravelTime;
@@ -3903,6 +4077,10 @@ function bossVolley(b,profile){
  const part=bossFiringPart(b);
  if(!part)return;
  const attack=nextBossAttack(b);
+ if(b.challenge){
+  if(b.volleyIndex>=bossVolleyDecks[b.i].length)b.challenge.volleys.shift();
+  b.challenge.lastVolley=attack;
+ }
  b.volleyIndex=(b.volleyIndex||0)+1;
  const target=b.aimTarget||{x:player.x,y:player.y};
  if(Array.isArray(attack)){
@@ -3911,6 +4089,7 @@ function bossVolley(b,profile){
   b.special={name,color,waves:buildWaves({x,y,lane:clamp(y,200,385)}),index:0,wait:profile?.65:.85};
   sound('bossSpecial');
  }else if(attack==='strike'){
+  if(b.challenge)b.challenge.course=null;
   b.strike={elapsed:0,warning:vizierStrike.warning,fromX:b.x,toX:Math.max(80,b.x-vizierStrike.distance)};
  }else if(profile&&(attack==='mortar'&&b.i===6||attack==='sickle'&&b.i===1)){
   fireBossPhaseSalvo(b,part,target,false);
@@ -3952,7 +4131,6 @@ function updateBossSpecial(b,dt){
  }
  return true;
 }
-function bossFlightY(age){return 270+Math.sin(age*.8)*120}
 function updateBoss(dt){
  if(!boss)return;let chill=0;
  for(const part of [...boss.parts]){part.flash=Math.max(0,part.flash-dt);part.slowTime=Math.max(0,(part.slowTime||0)-dt);if(part.slowTime<=0)part.slow=0;part.shatterCooldown=Math.max(0,(part.shatterCooldown||0)-dt);if(part.hp>0)chill=Math.max(chill,part.slow||0);
@@ -3964,12 +4142,12 @@ function updateBoss(dt){
  const repositioning=phaseMovement||strikeMovement;
  if(!repositioning){
   const step=dt*(1-chill*.5);
-  const specialActive=updateBossSpecial(boss,dt);
+  const challengeActive=updateBossChallenge(boss,dt);
+  if(state!=='playing')return;
+  const specialActive=!challengeActive&&updateBossSpecial(boss,dt);
   boss.age+=step;
-  if(!specialActive)boss.fire-=step;
-  boss.x+=(830-boss.x)*Math.min(1,dt*2);
-  const targetY=bossFlightY(boss.age);
-  boss.y=boss.encounter?.phase===2?boss.y+(targetY-boss.y)*Math.min(1,dt*3):targetY;
+  if(!specialActive&&!challengeActive)boss.fire-=step;
+  if(!challengeActive)moveBoss(boss,dt);
   const delayed=boss.delayedVolley;
   if(delayed){
    delayed.wait-=step;
@@ -3978,7 +4156,7 @@ function updateBoss(dt){
     boss.delayedVolley=null;
    }
   }
-  if(boss.i===6&&!specialActive){
+  if(boss.i===6&&!specialActive&&!challengeActive){
    const attack=nextBossAttack(boss);
    if((attack==='mortar'||attack==='sickle')&&boss.fire<=.85){
     const beat=attack==='mortar'?Math.min(3,1+Math.floor((.85-boss.fire)/.25)):1;
@@ -3986,15 +4164,16 @@ function updateBoss(dt){
     boss.cue=attack==='mortar'?'hammer':'steam';
    }
   }
-  if(!specialActive&&boss.fire<=.55&&!boss.aimTarget)boss.aimTarget={x:player.x,y:player.y};
+  if(!specialActive&&!challengeActive&&boss.fire<=.55&&!boss.aimTarget)boss.aimTarget={x:player.x,y:player.y};
  }else{
   boss.aimTarget=null;
  }
- if(!repositioning&&!boss.special&&boss.fire<=0){
+ if(!repositioning&&!boss.special&&!boss.challenge?.cast&&!boss.challenge?.gatePending&&boss.fire<=0){
   const profile=boss.encounter?.phase===2?bossPhaseProfiles[boss.i]:null;
   bossVolley(boss,profile);boss.beat=0;boss.cue=null;
   boss.aimTarget=null;
-  boss.fire=(profile?.interval??(boss.i===4?1.8:2.5))/((1+threat*.12)*(boss.attackRate??1));
+  const phaseTempo=boss.challenge?1+boss.challenge.rank*.035+boss.challenge.stage*.10:1;
+  boss.fire=(profile?.interval??(boss.i===4?1.8:2.5))/((1+threat*.12)*(boss.attackRate??1)*phaseTempo);
  }
 
  const impactPart=boss.parts.find(part=>part.hp>0&&partHit(player,boss,part));
@@ -4034,7 +4213,8 @@ function movePilot(dt){
  const len=Math.max(1,Math.hypot(dx,dy)),speed=(activeWeapon()===4?300:220)*1.15*1.05*1.15*(1+cardValues.agility(upgrades.agility))*(owns('S2')?1.06:1)*(owns('B2-23')?.9:1)*(owns('V2-23')?.88:1)*(player.metaBossSpeed>0?1.30:1)*(1+v1+(owns('Q1')?.09:0)+(player.metaQ10Speed>0&&owns('Q10')?.24:0))*(player.metaBottleSpeed>0?1.30:1);
  player.bank=(player.bank||0)+(dy/len-(player.bank||0))*Math.min(1,dt*9);
  const gearSpeed=1+gearBonus('speed')+gearBonus(player.overdrive>0?'rageSpeed':'calmSpeed')+(hearts<=2?gearBonus('lowSpeed'):0);
- const travel=speed*gearSpeed*dt/len;
+ const chill=player.bossChillUntil>runTime?.8:1;
+ const travel=speed*gearSpeed*chill*dt/len;
  player.x=clamp(player.x+dx*travel,30,W-32);
  player.y+=dy*travel;
 }
@@ -4496,6 +4676,11 @@ function drawEnemyMarks(e){
  }
 }
 function drawBossMarks(b){
+ const exposed=b.challenge?.exposed;
+ if(exposed?.hp>0&&b.challenge.exposedUntil>runTime){
+  const x=b.x+exposed.aim[0],y=b.y+exposed.aim[1];
+  c.beginPath();c.arc(x,y,16,0,Math.PI*2);strokeFieldMark();
+ }
  if(b.i===0&&!b.breakChoice){
   for(const part of b.parts){
    if(part.hp<=0||part.role===3)continue;
@@ -4561,6 +4746,7 @@ function render(still=false){
  if(boss?.i===0&&boss.encounter){c.fillStyle='#151b2d35';c.fillRect(0,62,W,H-62)}
  if(starCave)PfertArt.caveFork(c,starCave.x,caveProfile);
  if(arcadeFire)PfertArt.arcadeField(c,arcadeFire,t,reducedMotion?.matches);
+ if(boss?.challenge?.cast)PfertArt.bossHazards(c,boss.challenge.cast,!!reducedMotion?.matches,boss.challenge.rank>=6);
  for(const p of pickups){
   if(fieldPowerups[p.i])drawFieldPickup(p);
   else PfertArt.bottle(c,{...p,element:weaponElements[p.i]});

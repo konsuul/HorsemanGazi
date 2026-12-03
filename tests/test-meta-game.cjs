@@ -28,6 +28,7 @@ for(const id of PfertMeta.nodes){
  assert.equal(saved().points,1,'Zeitpunkt wird im laufenden Run gespeichert');
  a.startBoss();
  const boss=a.get().boss;
+ boss.challenge.stage=2;
  for(const part of boss.parts)a.damagePart(part,part.hp,boss.x,boss.y);
  assert.equal(saved().points,2,'Boss-Punkt ist vor dem Rundenende gespeichert');
  assert.equal(a.get().metaTimePoints+a.get().metaBosses,2);
@@ -38,6 +39,7 @@ for(const id of PfertMeta.nodes){
  assert.equal(a.get().metaTimePoints+a.get().metaBosses,0);
  a.startBoss();
  const next=a.get().boss;
+ next.challenge.stage=2;
  for(const part of next.parts)a.damagePart(part,part.hp,next.x,next.y);
  assert.equal(saved().points,3,'Neuer Run beginnt mit geladenem Fortschritt');
  a.setData(saved());a.startDebugRun();a.update(600);a.end();
@@ -50,7 +52,7 @@ for(const id of PfertMeta.nodes){
 for(const ending of ['credits','encore']){
  a.setData({...PfertMeta.fresh(),seconds:599.8});a.reset();a.update(.25);
  a.startBoss();a.startBoss();a.startBoss();
- const boss=a.get().boss;for(const p of boss.parts)a.damagePart(p,Infinity,boss.x,boss.y);
+ const boss=a.get().boss;boss.challenge.stage=2;for(const p of boss.parts)a.damagePart(p,Infinity,boss.x,boss.y);
  assert.equal(PfertMeta.load(localStorage).data.points,2);
  elements[ending].click();
  if(ending==='encore')a.end();

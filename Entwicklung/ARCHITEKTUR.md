@@ -1,6 +1,6 @@
 # Pfert – Spielarchitektur
 
-Stand der Einzelspieler-Implementierung in Version 1.5.0. Die Formeln beziehen sich auf Spielzeit in Sekunden, Positionen in Canvas-Pixeln und intern ungerundete Schadenswerte. Die [Spielanleitung](README.md) beschreibt die Bedienung. Anforderungen und offene Balancefragen stehen in der [Roadmap](ROADMAP.md).
+Stand der Einzelspieler-Implementierung in Version 1.6.0. Die Formeln beziehen sich auf Spielzeit in Sekunden, Positionen in Canvas-Pixeln und intern ungerundete Schadenswerte. Die [Spielanleitung](README.md) beschreibt die Bedienung. Anforderungen und offene Balancefragen stehen in der [Roadmap](ROADMAP.md).
 
 ## Einstiegspunkte
 
@@ -131,7 +131,29 @@ Die Aufrundung erfolgt pro Segment vor den letzten Multiplikatoren. Der Pascha h
 
 `PfertArt.bossLayout` liefert lokale Polygone, Zielpunkte `aim`, Rollen und Gewichte. `setupSegments` ergänzt Kollisionsgrenzen und HP. `partHit` prüft Kanten und Innenraum gegen das Trefferrechteck, bei gedrehten Strahlen in dessen lokalem Koordinatensystem. Zerstörte Segmente können weder feuern noch Kontakt- oder Schusstreffer auslösen. Das letzte zerstörte Segment beendet den Kampf. Beim Start werden Flaschen zwischengespeichert und normale Gegner und Feindgeschosse entfernt. Nach dem Sieg kehren die Flaschen zurück, im Ruhrpott startet zusätzlich der Rückübergang.
 
-`bossAttackPatterns` und `bossSpecials` definieren die Reihenfolge der normalen Angriffe und zwei Spezialangriffe je Boss. `bossVolley` wechselt zwischen lebenden Segmenten und speichert die Spezialwellen beim Warnsignal. Der Feuerabstand ist `Phasenintervall / ((1 + threat × 0,12) × attackRate)`. Die normale Basis beträgt 2,5 s, beim Großmeister 1,8 s und beim Sultan gilt `attackRate = 1,5`. Der Basar-Großwesir, der Sultan, beide Ruhrpott-Bosse sowie Prisma-Observatorium und Gezeitenwerft wechseln bei höchstens halben Gesamt-HP in Phase 2. Ein bereits angekündigter Spezialangriff läuft vor dem Phasenwechsel aus. Die Folge aus Warnung (1,1 s), Positionswechsel (0,65 s) und profilspezifischem Angriffsfenster steht in `updateBossEncounter`.
+`bossAttackPatterns` und `bossSpecials` definieren die Eröffnung aus normalen Angriffen und zwei Spezialangriffen. Anschließend wird der Stapel je Durchgang gemischt. Der erste Angriff eines neuen Stapels unterscheidet sich vom letzten des vorigen. `bossVolley` wechselt zwischen lebenden Segmenten und speichert die Spezialwellen beim Warnsignal. Der Feuerabstand ist `Phasenintervall / ((1 + threat × 0,12) × attackRate × (1 + Bossrang × 0,035 + abgeschlossene Panzerphasen × 0,10))`. Die normale Basis beträgt 2,5 s, beim Großmeister 1,8 s und beim Sultan gilt `attackRate = 1,5`. Der Basar-Großwesir, der Sultan, beide Ruhrpott-Bosse sowie Prisma-Observatorium und Gezeitenwerft haben bei halbem Leben zusätzlich einen angekündigten Positionswechsel. Aktive Spezialwellen laufen zuerst aus.
+
+### Arenaangriffe und Panzerphasen
+
+| Rang | Boss | Arenaangriffe |
+| ---: | --- | --- |
+| 0 | Großwesir | Teppichschlag mit einer versetzten Flugspur und Glutfransen um die markierte Flugposition |
+| 1 | Schalke-Fan | Flutlichtkeil und markierte Aufschlagstellen beim Kurvensprung |
+| 2 | Sultan | Frostkreuz der Dampfschere und wechselnde Blitzspuren beim Ventilsprung |
+| 3 | Hochofen-Horst | Anhaltende Schlackeninseln und die wechselnden Achsen des Kälteschotts |
+| 4 | Pascha | Grillfugen auf wechselnden Achsen und gekreuzte Salzspieße |
+| 5 | Dschinn | Markierte Chaosfelder und ein enges Ausweichfeld zwischen Frostzonen |
+| 6 | Großmeister | Torviereck und Zollgitter mit gekoppelten Wellen |
+| 7 | Prisma-Observatorium | Facettenfolge in markierten Ausweichfeldern und Sternenbruch auf wechselnden Achsen |
+| 8 | Gezeitenwerft | Frost- und Chaoswellen mit mehreren aufeinanderfolgenden Ausweichfeldern |
+
+Die Bosse fliegen zwischen fünf Ankerpunkten an der rechten Seite. Auf einen Anker folgt ein anderer. Flug- und Haltezeit werden innerhalb der Grenzen des Profils variiert. Der Vorstoß des Großwesirs hat seine eigene Vorwarnung. Pfohlen korrigieren ihren Vorhalt anhand des laufenden Bosskurses. Nach dem ersten Umlauf verwenden wiederkehrende Hauptbosse Rang 8.
+
+Bei 72 % und 34 % Gesamtleben endet das aktuelle Schadensfenster. Das Limit gilt für Treffer, Laser und Zeitschaden gemeinsam. Bereits laufende Angriffe kommen zuerst zur Auflösung. Beim Beginn der Panzerfolge werden die bisherigen Geschosse geräumt. Erst nach zwei Wellen, bei Rang 6 bis 8 im zweiten Wechsel nach drei, kann das nächste Schadensfenster beginnen. Beim Großwesir erhält ein markiertes lebendes Kernsegment bis zu 4,4 s lang 30 % mehr Schaden. Die nächste Warnzone zeigt den vorgesehenen Ausweichraum. Ab Rang 6 ist bei mehrteiligen Folgen zusätzlich das nächste sichere Feld gestrichelt markiert.
+
+Warnung und Trefferprüfung verwenden dieselben Rechtecke und Kreise. Ihre Lage steht ab Warnbeginn fest. Die Warnzeit beträgt `1,48 s − Bossrang × 0,055 s − abgeschlossene Panzerphasen × 0,07 s`. Der horizontale freie Korridor ist je nach Rang 172 bis 124 px hoch. Ein Feld verursacht einen Herzverlust über den bestehenden Trefferpfad je Welle, sofern vorhandener Schutz den Treffer zulässt. Druck ist ein kurzer Flächenschlag, Glutflächen bleiben 0,88 s aktiv. Die anderen Flächen enden nach 0,26 s. Bei Herzverlust bremst Frost die Bewegung für 1,6 s um 20 %, Blitz setzt die Schutzkapsel auf mindestens 2,4 s Nachladung und Chaos halbiert Heilung für 2,8 s.
+
+Als Anregung dienten Kitavas Ausholbewegungen und Phasenwechsel sowie die räumlichen Prüfungen bei Shaper und Maven. Die Ausweichfelder, Namen und Schadensregeln oben gehören zur Pfert-Arena. [The Fall of Oriath](https://www.pathofexile.com/oriath) · [Kitava-Spielaufnahme](https://www.youtube.com/watch?v=jp-8SnkZHvw) · [Sentinel-Herausforderungen von Grinding Gear Games](https://store.steampowered.com/news/posts/?appids=238960&enddate=1652918885&feed=steam_community_announcements)
 
 [Boss-Layout](../Pfert/art.js#L1330) · [Segment-HP und Kollision](../Pfert/game.js#L2293) · [Spawns und Phasen](../Pfert/game.js#L2396)
 
@@ -248,7 +270,28 @@ Auf dem Pixelhof begleitet eine Gedankenblase mit Schwert jedes Pfohlen, das fü
 
 ## Reproduzierbare Balancemessung
 
-`node tests/test-balance-profile.cjs --boss-json` startet Sultan bei 10:00 und Pascha bei 15:00 mit Bedrohung 2, fünf Herzen, demselben Basisskill und Seed 731 + Boss-ID. Der Test steuert auf Segmenthöhe, vermeidet erkennbare Gefahren und protokolliert die Dauer, verlorene Herzen und abgespielte Spezialmuster. „Frisch“ startet ohne Karten und Wein. „Typisch“ erhält Schadensrang 3, Mehrfachschuss, Zielsuche und Frost je Rang 1. „Stark“ erhält Schaden und Tempo je Rang 5, Mehrfachschuss 4, Zielsuche 1, Frost, Fächerschuss und Brand je Rang 2. Beide ausgerüsteten Builds starten mit 18 s Weißwein.
+### Version 1.6.0
+
+`node tests/test-balance-profile.cjs --boss-json` startet Großwesir, Sultan und Pascha bei den vorgesehenen Hauptspielzeiten. Die feste Eingabelogik versucht, in Warnphasen in das freie Feld auszuweichen. „Frisch“ startet ohne Karten und Wein. „Typisch“ erhält Schadensrang 3, Mehrfachschuss, Zielsuche und Frost je Rang 1. „Stark“ erhält Schaden und Tempo je Rang 5, Mehrfachschuss 4, Zielsuche 1, Frost, Fächerschuss und Brand je Rang 2. Beide ausgerüsteten Builds starten mit 18 s Weißwein.
+
+| Boss | Frisch | Typisch | Stark |
+| --- | --- | --- | --- |
+| Großwesir | Tod nach 88,9 s | Sieg nach 59,9 s | Sieg nach 27,6 s |
+| Sultan | Tod nach 137,2 s | Sieg nach 61,1 s | Sieg nach 33,2 s |
+| Pascha | Tod nach 83,0 s | Sieg nach 64,4 s | Sieg nach 33,7 s |
+
+Der starke Build verlor gegen den Großwesir ohne Ausweichbewegung nach 27,1 s. Mit Ausweichbewegung kostete der Sieg zwei Herzen. Das Profil `--boss-team` besiegte mit drei Pfohlen alle neun Bosse einzeln und absolvierte sämtliche Panzerphasen. Die Dauer reichte von 30,4 s beim Großwesir über 62,1 s beim Großmeister bis zu 109,5 s an der Gezeitenwerft. Diese Profile messen die Kombination aus Arenaangriffen, Karten und simulierten Eingaben. Die empfundene Schwierigkeit bleibt Gegenstand der Browser-Abnahme.
+
+| Zufallsstart | Pfohlen | Basisskill | Simulierte Flugzeit | Letzter erreichter Stand |
+| ---: | ---: | --- | ---: | --- |
+| 291 | 0 | Eisfächer | 39:47 | Gezeitenwerft besiegt |
+| 731 | 0 | Eisfächer | 39:57 | Gezeitenwerft besiegt |
+| 291 | 3 | Eisfächer | 12:44 | Nach dem Schalke-Fan ausgeschieden |
+| 731 | 3 | Erdbolzen | 21:06 | Beim Pascha ausgeschieden |
+
+### Vergleich mit Version 1.5.0
+
+Der damalige Bossvergleich startete Sultan bei 10:00 und Pascha bei 15:00. Er steuerte vor allem auf Segmenthöhe und erfasste Dauer, verlorene Herzen und ausgespielte Spezialmuster.
 
 | Boss | Frisch | Typisch | Stark |
 | --- | --- | --- | --- |
