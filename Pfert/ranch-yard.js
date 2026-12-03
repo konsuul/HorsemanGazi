@@ -212,6 +212,21 @@ const PfertRanchYard=(()=>{
    }
   }
  }
+ function flightThought(ctx,actor){
+  const {x,y,lift,facing}=actor;
+  const cx=x+facing*12,cy=y-lift-31;
+  const ink='#49405a',paper='#fff5df';
+  ellipse(ctx,cx,cy,11,8,ink);
+  ellipse(ctx,cx,cy,10,7,paper);
+  block(ctx,ink,cx-facing*6,cy+7,4,4);
+  block(ctx,paper,cx-facing*6+1,cy+8,2,2);
+  block(ctx,ink,cx-facing*9,cy+12,2,2);
+  steps(ctx,ink,cx-3,cy+3,cx+3,cy-4,2);
+  steps(ctx,'#779eb4',cx-1,cy+1,cx+3,cy-4);
+  steps(ctx,'#e3eef4',cx,cy+1,cx+4,cy-4);
+  steps(ctx,ink,cx-4,cy,cx-1,cy+3,2);
+  steps(ctx,'#ba8348',cx-4,cy,cx-1,cy+3);
+ }
  function draw(ctx,data,time,still,selected){
   const rain=isRain(time),index=Number(rain);
   if(!grounds[index]){
@@ -251,6 +266,8 @@ const PfertRanchYard=(()=>{
     block(ctx,'#c0d4d5',x-size,y,2*size,1);
    }
   }
+  const flightIds=new Set(PfertRanch.selectedFoals(data).map(item=>item.id));
+  for(const actor of actors)if(actor.hatched&&flightIds.has(actor.item.id))flightThought(ctx,actor);
   return {actors,rain};
  }
  function hit(actors,x,y){

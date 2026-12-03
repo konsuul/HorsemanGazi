@@ -128,6 +128,25 @@ controls.get('ranch-train').click();
 assert.match(markup,/Pfohlen 1 · Stufe 2/);
 assert.equal(R.load(localStorage).data.cheese,2);
 assert.doesNotMatch(markup,/Weinberg|Dorfmarkt|Selbst fliegen|aussenden/);
+const swordPixels=(time,still)=>{
+ const pixels=[];
+ const ctx={...paint({}),fillRect(x,y){
+  if(this.fillStyle==='#e3eef4')pixels.push([x,y]);
+ }};
+ const scene=yard.draw(ctx,gameTest.data(),time,still,foal.id);
+ const foalActor=scene.actors.find(a=>a.item.id===foal.id);
+ return {pixels,foalActor};
+};
+assert.equal(swordPixels(0,true).pixels.length,0,'Die Detailauswahl allein zeichnet kein Schwert');
+controls.get('ranch-join-formation').click();
+assert.deepEqual(Array.from(R.load(localStorage).data.selectedFoals),[foal.id]);
+for(const [time,still] of [[0,true],[.24,false],[30,false]]){
+ const {pixels,foalActor:{x,y,lift,facing}}=swordPixels(time,still);
+ assert.ok(pixels.some(([px,py])=>px===x+facing*12+4&&py===y-lift-35),
+  'Die Schwertspitze folgt dem eingeplanten Pfohlen auch bei Regen');
+}
+controls.get('ranch-join-formation').click();
+assert.equal(swordPixels(0,true).pixels.length,0,'Nach dem Abwählen verschwindet das Schwert');
 events.keydown({code:'Escape'});
 assert.ok(controls.has('ranch'),'Escape kehrt aus dem Hof zurück');
 
