@@ -34,6 +34,7 @@ Tests passend zur Änderung auswählen; mehrere Bereiche bei Wechselwirkungen ge
 - `node tests/test-balance.cjs`: Waffen-DPS-Vergleich.
 - `node tests/test-meta.cjs` und `node tests/test-meta-game.cjs`: Talentbaum, Speicherung und Talentwirkungen.
 - `node tests/test-ranch-yard.cjs`: Hof und Bedienung, seltener Eiträger vor Minute 15, Pixelschein, ortsfester Fund, HUD-Piktogramm, zufällige Merkmale, persistenter Brutfortschritt, alte Spielstände, Fortschrittsbalken, Rissanimation und Schlupf nach drei Klicks.
+- `node tests/test-pfohlen.cjs`: Solo-Begleiter mit null bis drei Tieren, gemeinsame Talentpunkte und getrennte 100-Rang-Bäume, alte Sicherungen, Hof-Expeditionen, Fame, Run-Karten und Effektisolierung, Feuer- und Lebensbudgets, Höhlen und Pixelposen. Automatisierte Canvas-/Menü-Prüfung, keine visuelle Abnahme.
 - `node tests/test-all.cjs`: vollständiger Testlauf in GitHub Actions. Er findet alle `test-*.cjs`-Suiten und führt auch die separaten Prüfungen für Kartenentfernung, Warnspuren, Formationen, Windschatten und Basarkarawane aus.
 
 GitHub Actions prüft zusätzlich den Spielstart, die Pause und das Fortsetzen in Chromium. Die dafür nötigen Browser-Abhängigkeiten installiert der Workflow auf dem Runner.

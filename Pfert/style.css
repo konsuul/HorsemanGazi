@@ -706,3 +706,11 @@ button:focus-visible { outline: 2px solid #abf4f3; outline-offset: 3px; }
 .ranch-hatch-status { margin-top: .5em; }
 @media (max-width: 440px) { .ranch-egg-list { grid-template-columns: minmax(0, 1fr); } }
 #ranch-close { margin-top: 12px; }
+.ranch-formation-summary { margin: 0 0 .75rem; color: #f3d9b2; }
+.ranch-adventure, .ranch-mission, .ranch-combat-tree { margin-top: .75rem; padding: .65rem; background: #312e3d; border: 1px solid #6f5d76; }
+.ranch-panel h4, .ranch-panel h5 { color: #f5d59b; margin: 0 0 .5rem; }
+.ranch-panel h5 { border-bottom: 1px solid #6f5d76; padding-bottom: .3rem; }
+.ranch-combat-branches { display: grid; grid-template-columns: repeat(auto-fit,minmax(170px,1fr)); gap: .55rem; margin: .55rem 0; }
+.ranch-combat-branches section { padding: .4rem; border: 1px solid #6f5d76; background: #252738; }
+.ranch-combat-branches button { width: 100%; text-align: left; }
+.ranch-combat-branches button span { display: block; font-size: .79em; font-weight: normal; margin-top: .22em; }

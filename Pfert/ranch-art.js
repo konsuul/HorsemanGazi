@@ -31,6 +31,12 @@ const PfertRanchArt=(()=>{
   [['#dq#.','.#dq#','..#wm','..###'],['..#dq','.#dq#','#wm#.','####.']],
   [['..#dq','.#dq#','#wm#.','####.'],['#dq#.','.#dq#','..#wm','..###']]
  ];
+ const flightLegs=[
+  [['#dq#','.##.','..##'],['#dq#','##..','###.']],
+  [['#dq#','..##','.##.'],['#dq#','.##.','...#']],
+  [['#dq#','.###','##..'],['#dq#','##..','.##.']]
+ ];
+ const flightFrames=new Map();
  const markings=[
   ['.hh.','hmmq','hmmq','.qq.'],
   ['hhhq','h..q','h..q','mqqq'],
@@ -94,6 +100,36 @@ const PfertRanchArt=(()=>{
   }
   ctx.restore();
  }
+ function flightPixels(ctx,colors,pattern,pose){
+  const mid=mix(colors.light,colors.shell,.49),deep=mix(colors.shade,ink,.47);
+  const fur={'#':ink,l:colors.light,m:mid,s:colors.shell,q:colors.shade,d:deep,w:mane,v:maneLight,k:'#322537'};
+  const far={...fur,d:ink,q:deep,w:deep,m:colors.shade};
+  ctx.save();ctx.scale(-1,1);
+  pixels(ctx,flightLegs[pose][1],-5,4,far);
+  pixels(ctx,flightLegs[pose][0],8,4,far);
+  pixels(ctx,flightLegs[pose][0],-9,5,fur);
+  pixels(ctx,flightLegs[pose][1],5,5,fur);
+  pixels(ctx,foal,-15,-11,fur);
+  pixels(ctx,markings[pattern],2,0,{h:colors.shade,m:mix(colors.shade,colors.shell,.37),q:deep});
+  pixels(ctx,['..v','vw.','.w.'],-5,-6,fur);
+  ctx.fillStyle='#ffeed4';ctx.fillRect(-10,-6,1,1);
+  ctx.restore();
+ }
+ function drawFlight(ctx,item,x,y,pose=0,scale=1){
+  const {palette,pattern}=PfertRanch.traits(item),colors=PfertRanch.palettes[palette];
+  const frame=Number.isInteger(pose)&&pose>=0&&pose<3?pose:0;
+  const key=`${palette}:${pattern}:${frame}`;
+  let sprite=flightFrames.get(key);
+  if(!sprite&&typeof document!=='undefined'&&typeof ctx.drawImage==='function'){
+   const canvas=document.createElement('canvas');canvas.width=32;canvas.height=24;
+   const paint=canvas.getContext?.('2d');
+   if(paint?.fillRect){paint.translate(16,12);flightPixels(paint,colors,pattern,frame);sprite=canvas;flightFrames.set(key,sprite);}
+  }
+  ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.scale(scale,scale);
+  if(sprite){ctx.imageSmoothingEnabled=false;ctx.drawImage(sprite,-16,-12);}
+  else flightPixels(ctx,colors,pattern,frame);
+  ctx.restore();
+ }
  function carrierGlow(ctx,enemy){
   const x=Math.round(enemy.x),y=Math.round(enemy.y);
   for(const [reach,color] of [[15,'#ffc56e42'],[10,'#ffd48266'],[5,'#ffecab99']]){
@@ -113,5 +149,5 @@ const PfertRanchArt=(()=>{
   ctx.fillRect(332,40,2,2);ctx.fillRect(334,42,2,2);
   ctx.fillRect(336,40,2,2);ctx.fillRect(338,38,2,2);
  }
- return {draw,carrierGlow,collectedBadge};
+ return {draw,drawFlight,carrierGlow,collectedBadge};
 })();

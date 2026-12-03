@@ -316,6 +316,10 @@ function cardPrerequisite(card){
  return card.requires.map(group=>group.map(id=>cardDefs.find(def=>def.id===id).title).join(' oder ')).join(' + ');
 }
 function cardButton(card,i){
+ if(card.foalId)return '<button class="upgrade-card'+(card.rare?' rare':'')+'" id="card-'+i+
+  '"><span class="card-number">'+(i+1)+'</span><span class="card-icon">'+card.icon+'</span><strong>'+card.title+
+  '</strong><span class="card-effect">'+card.effect+'</span><span class="card-description">'+card.desc+
+  '</span><span class="card-rank">'+(card.duo?'Pfert + ':'')+'Pfohlen '+card.foalId+'</span></button>';
  const rank=upgrades[card.id],prerequisite=cardPrerequisite(card);
  const ranks=Number.isFinite(card.max)?' / '+card.max:' · unbegrenzt';
  const effect=card.id==='healing'?cardEffect(card.id,rank):cardEffect(card.id,rank)+' → '+cardEffect(card.id,rank+1);
@@ -326,7 +330,9 @@ function collectedCards(){
  if(buildCards)return buildCards;
  return buildCards=cardDefs.filter(card=>upgrades[card.id]>0).map(card=>({
   code:cardCodes[card.id],title:card.title,rank:upgrades[card.id]
- }));
+ })).concat(pfohlenRun?.units.flatMap(unit=>pfohlenCombat.cards.filter(card=>unit.cards[card.id]).map(card=>({
+  code:'P'+unit.id+' · ',title:card.title,rank:unit.cards[card.id]
+ })))||[]);
 }
 function buildDetails(){
  const cards=collectedCards();
@@ -523,13 +529,45 @@ let metaData=metaAvailable?PfertMeta.fresh():null, metaWarning='', metaBosses=0,
 let metaTimePoints=0,metaSavedAt=0;
 let debugTalents=null,regularTalents=null;
 if(metaAvailable){try{const loaded=PfertMeta.load(window.localStorage);metaData=loaded.data;metaWarning=loaded.error||'';}catch(e){metaWarning='Fortschritt kann nicht dauerhaft gespeichert werden.'}}
-function metaSave(){
- if(regularTalents){debugTalents=metaData;return}
- try{if(PfertMeta.save(window.localStorage,metaData)){metaWarning='';return}}catch(e){}
- metaWarning='Fortschritt konnte im Browser nicht gespeichert werden. Sichere ihn als Datei.';
+function metaActualBrowser(){return typeof window.location?.protocol==='string'}
+function metaLocks(){
+ const locks=window.navigator?.locks||(typeof navigator!=='undefined'?navigator.locks:undefined);
+ return locks||undefined;
 }
-
+function currentTalents(){
+ if(!metaAvailable||regularTalents||!metaActualBrowser())return;
+ try{const loaded=PfertMeta.load(window.localStorage);metaData=loaded.data;metaWarning=loaded.error||''}
+ catch{metaWarning='Fortschritt kann nicht dauerhaft gespeichert werden.'}
+}
+function changeTalents(mutation,callback=()=>{},requireLock=false){
+ let result;
+ try{
+  const locks=metaLocks();
+  if(regularTalents||!metaActualBrowser()||!locks){
+   if(!regularTalents&&metaActualBrowser()&&(requireLock||metaData.version===2||PfertMeta.load(window.localStorage).data.version===2)){
+    result={written:false,reason:'lock'};
+   }else{
+    const next=mutation(metaData);
+    if(!next)result={written:false,reason:'rejected'};
+    else if(regularTalents){debugTalents=next;result={data:next,written:true,debug:true}}
+    else result={data:next,written:PfertMeta.save(window.localStorage,next)};
+   }
+  }else result=PfertMeta.transact(window.localStorage,locks,mutation);
+ }catch{result={written:false,reason:'failed'}}
+ const finish=outcome=>{
+  if(outcome.data&&(outcome.written||outcome.reason==='rejected')){
+   if(metaActualBrowser()&&regularTalents&&!outcome.debug)regularTalents=outcome.data;
+   else metaData=outcome.data;
+  }
+  if(outcome.written)metaWarning='';
+  else if(outcome.reason!=='rejected')metaWarning='Fortschritt konnte nicht gespeichert werden. Erneut versuchen oder Browser-Sicherung nutzen.';
+  callback(outcome);
+  return outcome;
+ };
+ return result?.then?result.then(finish):finish(result);
+}
 function exportTalents(){
+ currentTalents();
  const file=new Blob([JSON.stringify(PfertMeta.validate(metaData),null,2)],{type:'application/json'});
  const url=URL.createObjectURL(file);
  const link=document.createElement('a');
@@ -546,9 +584,16 @@ async function importTalents(file){
   return;
  }
  if(state!=='talents'||regularTalents||!window.confirm('Aktuellen Talentstand durch die Sicherung ersetzen?'))return;
- metaData=imported;
- metaSave();
- renderTalents();
+ let errorMessage='';
+ await changeTalents(latest=>{
+  if(typeof PfertRanch!=='undefined')loadRanch();
+  try{return PfertMeta.importBackup(latest,imported,ranchData?.foals.map(item=>item.id)||[],ranchData?.profileId)}
+  catch(error){errorMessage=error.message;return null}
+ },result=>{
+  if(state!=='talents')return;
+  renderTalents();
+  if(!result.written)overlay.querySelector('.meta-message').textContent=errorMessage||metaWarning;
+ });
 }
 function useDebugTalents(){
  if(!metaAvailable||regularTalents)return;
@@ -561,16 +606,35 @@ function leaveDebugTalents(){
  metaData=regularTalents;
  regularTalents=null;
 }
+function freshTalentBank(){return {through:0,latest:0,bosses:0,force:false,busy:false,retry:0}}
+let metaBank=freshTalentBank();
 function bankRunTalents(bossPoints=0,finish=false){
- if(!metaAvailable||runMode!=='regular')return;
- const elapsed=runTime-metaSavedAt;
- if(!finish&&!bossPoints&&metaData.seconds+elapsed<600)return;
- const reward=PfertMeta.reward(metaData,elapsed,bossPoints);
- metaData=reward.data;
- metaTimePoints+=reward.timePoints;
- metaBosses+=reward.bossPoints;
- metaSavedAt=runTime;
- metaSave();
+ if(!metaAvailable||runMode!=='regular'||regularTalents)return;
+ const q=metaBank;
+ q.latest=Math.max(q.latest,runTime);q.bosses+=bossPoints;q.force||=finish;
+ flushTalentBank(q);
+}
+function flushTalentBank(q){
+ if(q.busy||q.retry>Date.now())return;
+ const until=q.latest,elapsed=until-q.through,bosses=q.bosses,forced=q.force;
+ if(!elapsed&&!bosses||!forced&&!bosses&&metaData.seconds+elapsed<600&&(!metaActualBrowser()||elapsed<5))return;
+ q.busy=true;q.force=false;
+ let gain;
+ changeTalents(latest=>{gain=PfertMeta.reward(latest,elapsed,bosses);return gain.data},result=>{
+  if(result.written){q.through=until;q.bosses-=bosses}
+  else {q.retry=Date.now()+750;q.force||=forced}
+  q.busy=false;
+  if(q===metaBank&&result.written){
+   metaSavedAt=q.through;metaTimePoints+=gain.timePoints;metaBosses+=gain.bossPoints;
+   if(state==='over'){
+    const summary=document.getElementById('run-talent-progress');
+    if(summary)summary.textContent=talentProgressText();
+    const button=document.getElementById('talents');
+    if(button)button.textContent='TALENTBAUM · '+metaData.points+' PUNKTE · T / B';
+   }
+  }
+  if(result.written&&(q.force||q.bosses))flushTalentBank(q);
+ });
 }
 let cachedPurchases=null,ownedTalents=new Set();
 const talentCountCache=new Map();
@@ -586,7 +650,15 @@ function owns(id){
  return ownedTalents.has(id);
 }
 let metaNavigating=false,metaBStart=null,metaBLong=false;
-function sellSelectedTalent(){const next=PfertMeta.sell(metaData,metaSelected);if(next){metaData=next;metaSave();renderTalents()}else if(PfertMeta.rank(metaData,metaSelected)>0){overlay.querySelector('.meta-message').textContent='Dieser Knoten kann nicht entfernt werden, solange dadurch andere gekaufte Knoten vom Start getrennt würden.'}}
+function sellSelectedTalent(){
+ const selected=metaSelected;
+ changeTalents(latest=>PfertMeta.sell(latest,selected),result=>{
+  if(state!=='talents')return;
+  if(result.written)renderTalents();
+  else if(PfertMeta.rank(metaData,selected)>0)overlay.querySelector('.meta-message').textContent=
+   metaWarning||'Dieser Knoten kann nicht entfernt werden, solange dadurch andere gekaufte Knoten vom Start getrennt würden.';
+ });
+}
 function metaCount(prefix,numbers){
  if(!metaAvailable||!metaData)return 0;
  syncTalentCache();
@@ -606,6 +678,7 @@ function metaCount(prefix,numbers){
 function talentReady(id){return /^S[1-5]$/.test(id)||/^Q(?:[1-9]|10)$/.test(id)||/^(?:A1|A2|A3|V1|V2|V3|K1|K2|K3|B1|B2|B3|W1|W2|W3)-(?:[1-9]|1[0-9]|2[0-3])$/.test(id)}
 function showTalents(){
  if(!metaAvailable||(state!=='menu'&&state!=='over'))return;
+ currentTalents();
  metaSelected=PfertMeta.nodes.find(talentReady)||'S1';
  metaReturn=state;metaOverlay=overlay.innerHTML;state='talents';metaZoom=0;metaPanReady=false;overlay.classList.remove('game-over');overlay.classList.add('talent-overlay');padBlocked=true;renderTalents();
  overlay.querySelector('[data-id="'+metaSelected+'"]')?.focus?.({preventScroll:true});
@@ -873,7 +946,8 @@ function renderTalents(){
   overlay.querySelectorAll('.meta-node').forEach(n=>n.classList.toggle('selected',n.dataset.id===metaSelected));
   document.getElementById('meta-buy').addEventListener('click',buySelected);
  }));
- function buySelected(){if(!talentReady(metaSelected))return;const next=PfertMeta.buy(metaData,metaSelected);if(next){metaData=next;metaSave();renderTalents()}}
+ const rerender=()=>{if(state==='talents')renderTalents()};
+ function buySelected(){const id=metaSelected;if(talentReady(id))changeTalents(latest=>PfertMeta.buy(latest,id),rerender)}
  overlay.querySelectorAll('.meta-node').forEach(button=>{button.addEventListener('click',()=>{if(!metaNavigating)buySelected()});button.addEventListener('contextmenu',e=>{e.preventDefault();metaSelected=button.dataset.id;sellSelectedTalent()})});
  document.getElementById('meta-buy').addEventListener('click',buySelected);
  const zoomSelected=delta=>{
@@ -884,8 +958,17 @@ function renderTalents(){
  };
  document.getElementById('meta-minus').addEventListener('click',()=>zoomSelected(180));
  document.getElementById('meta-plus').addEventListener('click',()=>zoomSelected(-180));
- document.getElementById('meta-refund').addEventListener('click',()=>{metaData=PfertMeta.refund(metaData);metaSave();renderTalents()});
- document.getElementById('meta-reset').addEventListener('click',()=>{if(window.confirm('Gesamten Talentfortschritt unwiderruflich löschen?')){metaData=PfertMeta.fresh();metaSave();renderTalents()}});
+ document.getElementById('meta-refund').addEventListener('click',()=>changeTalents(PfertMeta.refund,rerender));
+ document.getElementById('meta-reset').addEventListener('click',()=>{
+  let reserved=false;
+  if(window.confirm('Gesamten Talentfortschritt unwiderruflich löschen?'))changeTalents(latest=>{
+   reserved=Object.keys(latest.foals||{}).length>0;
+   return reserved?null:PfertMeta.fresh();
+  },()=>{
+   rerender();
+   if(reserved&&state==='talents')overlay.querySelector('.meta-message').textContent='Pfohlen-Talente zuerst am Hof zurückerstatten.';
+  });
+ });
  if(!regularTalents){
   const backup=document.getElementById('meta-backup-file');
   document.getElementById('meta-export').addEventListener('click',exportTalents);
@@ -949,7 +1032,9 @@ let formation=null, arcadeFire=null;
 let flightStats;
 let ranchData=null,ranchStorage=null,ranchWritable=false,ranchSaveFailed=false,ranchDrop=null;
 let ranchRunTime=0,ranchSavedTime=0,ranchSavedScore=0,ranchCheckpointAt=0,ranchCarrierDraw=Infinity,ranchCollectedEgg=null;
-let ranchActions=[],ranchSelection=0,ranchFoal=0,homeSelection=0;
+const pfohlenCombat=typeof PfertPfohlenCombat==='undefined'?null:PfertPfohlenCombat;
+let pfohlenRun=pfohlenCombat?.create();
+let ranchActions=[],ranchSelection=0,ranchFoal=0,homeSelection=0,ranchTalentsOpen=false;
 let ranchEgg=0,ranchYardTime=0,ranchYardFrame=-1,ranchYardActors=[];
 function loadRanch(){
  if(typeof PfertRanch==='undefined')return;
@@ -1003,6 +1088,7 @@ function showRanch(){
  if(state!=='menu'&&state!=='stage3-entry')return;
  loadRanch();
  if(!ranchData)return;
+ currentTalents();
  state='ranch';ranchSelection=0;ranchYardTime=0;padBlocked=true;cancelCharge();
  renderRanch();
  overlay.scrollTop=0;
@@ -1057,6 +1143,7 @@ function selectRanchAnimal(item,hatched){
    if(hatched){message='Pfohlen '+item.id+' ist geschlüpft.';sound('pickup')}
   }else message='Der aktuelle Speicherstand wurde neu geladen.';
  }
+ if(ranchFoal!==item.id||!hatched)ranchTalentsOpen=false;
  ranchFoal=hatched?item.id:0;
  ranchEgg=hatched?0:item.id;
  renderRanch(message,false);
@@ -1075,6 +1162,21 @@ function selectRanchAnimal(item,hatched){
  ranchSelection=first?ranchActions.findIndex(action=>action.id===first.id):
   rosterIndex;
  (first||detail).focus();
+}
+function changePfohlenTalent(id,node=null){
+ let message='';
+ changeTalents(latest=>{
+  loadRanch();
+  const R=PfertRanch;
+  if(!ranchWritable||!ranchData?.foals.some(foal=>foal.id===id))return null;
+  if(node&&!PfertMeta.canBuyFoal(latest,id,node))return null;
+  if(node&&!ranchData.profileId&&(!R.ensureRanchId(ranchData)||!saveRanch())){
+   message='Der Talentkauf konnte der Pferteranch nicht zugeordnet werden.';return null;
+  }
+  return node?PfertMeta.buyFoal(latest,id,node,ranchData.profileId):PfertMeta.refundFoal(latest,id,ranchData.profileId);
+ },({written})=>{
+  if(state==='ranch')renderRanch(written?'':message||metaWarning||'Der Talentstand oder das Punktguthaben hat sich geändert.');
+ },true);
 }
 function renderRanch(message='',focus=true){
  const R=PfertRanch,data=ranchData;
@@ -1110,6 +1212,7 @@ function renderRanch(message='',focus=true){
  if(!foal)ranchFoal=0;
  if(!egg)ranchEgg=0;
  const care=R.careOf(data,ranchFoal),rank=R.levelOf(care);
+ const selectedFoals=R.selectedFoals?.(data)||[];
  const stageThree=button('ranch-stage3','Zugang zu Stage 3 öffnen',openStageThreeEntry,standing.unlocked);
  const back=button('ranch-close','Hauptmenü',goToStartMenu);
  let detail='';
@@ -1132,12 +1235,57 @@ function renderRanch(message='',focus=true){
    detail+=Object.entries(R.careers).map(([id,career])=>button('ranch-job-'+id,career.name,
     ()=>change(d=>R.chooseCareer(d,ranchFoal,id)),available)).join('');
   }
+  if(R.toggleFoal){
+   const id=foal.id,selected=selectedFoals.some(item=>item.id===id),mission=R.missionStatus(data,id);
+   detail+='<section class="ranch-adventure"><h4>Flugformation</h4><p>'+
+    (selected?'Nimmt am nächsten regulären Run teil.':mission&&!mission.ready?'Auf Expedition und daher noch nicht verfügbar.':'Kann ohne Talente mitfliegen.')+
+    '</p>'+button('ranch-join-formation',selected?'Aus Aufstellung nehmen':'Für den nächsten Run auswählen',
+    ()=>change(d=>R.toggleFoal(d,id)),available&&R.availableFoal(data,id)&&(selected||selectedFoals.length<3),selected)+'</section>';
+   detail+='<section class="ranch-mission"><h4>Expeditionen nach Anatolien</h4>';
+   const loot=(n,res)=>n+' '+(res==='cheese'?'Käse':'Wein');
+   if(mission){
+    detail+='<p>'+R.routes[mission.route].name+' · '+(mission.ready?'zurückgekehrt':'noch '+clock(Math.ceil(mission.remaining))+' aktive Flugzeit')+
+     ' · '+loot(mission.amount,mission.resource)+'</p>';
+    if(mission.ready)detail+=button('ranch-mission-claim','Beute abholen',()=>change(d=>R.claimMission(d,id)),available&&mission.canClaim);
+   }else{
+    if(selected)detail+='<p>Erst aus der Flugformation nehmen.</p>';
+    detail+=Object.entries(R.routes).map(([route,option])=>{
+     const preview=R.previewMission(data,id,route);
+     return button('ranch-mission-'+route,option.name+' · '+clock(preview.seconds)+' · '+loot(preview.amount,preview.resource),
+      ()=>change(d=>R.startMission(d,id,route)),available&&!selected);
+    }).join('');
+   }
+   detail+='</section>';
+   if(metaAvailable&&PfertMeta.foalTalents){
+    const walletReady=available&&(!metaActualBrowser()||!!metaLocks())&&(!metaData.ranchId||metaData.ranchId===data.profileId);
+    const ranks=PfertMeta.foalRanks(metaData,id),points=Object.values(ranks).reduce((sum,rank)=>sum+rank,0);
+    detail+='<section class="ranch-combat-tree"><h4>Kampftalente</h4><p>'+points+' / 100 Ränge · '+metaData.points+
+     ' gemeinsame freie Talentpunkte</p>'+button('ranch-combat-tree',ranchTalentsOpen?'Talentbaum schließen':'Talentbaum öffnen',()=>{
+      ranchTalentsOpen=!ranchTalentsOpen;renderRanch();
+     },true,ranchTalentsOpen);
+    if(ranchTalentsOpen){
+     if(!walletReady)detail+='<p>Hier können gerade keine Talente sicher gespeichert werden.</p>';
+     detail+='<div class="ranch-combat-branches">'+PfertMeta.foalTalents.map(branch=>{
+      return '<section><h5>'+branch.name+'</h5>'+branch.nodes.map(node=>button('ranch-talent-'+node.id,
+       '<b>'+node.name+' · '+(ranks[node.id]||0)+'/5</b><span>'+node.description+' je Rang</span>',
+       ()=>changePfohlenTalent(id,node.id),walletReady&&PfertMeta.canBuyFoal(metaData,id,node.id))).join('')+'</section>';
+     }).join('')+'</div>';
+     detail+=button('ranch-talent-refund','Ränge zurückerstatten',()=>{
+      if(window.confirm('Kampftalente dieses Pfohlens zurückerstatten?'))changePfohlenTalent(id);
+     },walletReady&&points>0);
+    }
+    detail+='</section>';
+   }
+  }
  }
  const eggs='<h3>Brut · '+data.eggs.length+' / '+R.maxEggs+'</h3>'+animals(data.eggs,false);
  const foals='<h3>Pfohlen · '+data.foals.length+'</h3>'+animals(data.foals,true);
  overlay.classList.add('ranch-overlay');
  overlay.innerHTML='<section class="ranch-panel ranch-home" aria-labelledby="ranch-title">'+
   '<header class="ranch-header"><h2 id="ranch-title">Pferteranch</h2>'+back+'</header>'+
+  (R.selectedFoals?'<p class="ranch-formation-summary">Flugformation · '+selectedFoals.length+'/3'+
+   (selectedFoals.length?' · '+selectedFoals.map(item=>'Pfohlen '+item.id).join(', ')+' · Gegnerleben +'+
+    selectedFoals.length*25+' % · Feindgeschosse +'+selectedFoals.length*10+' %':' · normale Schwierigkeit')+'</p>':'')+
   '<figure class="ranch-scene"><canvas id="ranch-yard" width="'+PfertRanchYard.width+'" height="'+PfertRanchYard.height+
   '" role="img" aria-label="Pixelhof mit Weide, Brutkoppel und Regenunterstand"></canvas>'+
   '<figcaption><span id="ranch-weather"></span><span>'+data.foals.length+' Pfohlen · '+data.eggs.length+
@@ -1169,8 +1317,8 @@ function startRun(mode,skill=baseSkills[0]){
  precisionFlight=null;nextPrecisionAt=precisionStart;precisionQueued=false;precisionRouteIndex=0;
  starRoute=null;starCave=null;nextStarRoute=100;starRouteIndex=0;formation=null;arcadeFire=null;
  flightStats={enemies:0,bosses:0,bestCombo:0,slipstreams:0,deliveries:0};
- if(mode==='regular')leaveDebugTalents();
- runMode=mode;
+ if(mode==='regular'){leaveDebugTalents();currentTalents()}
+ runMode=mode;metaBank=freshTalentBank();
  if(typeof PfertSound!=='undefined'){PfertSound.wake();PfertSound.startMusic()}
  clearRunGear();
  pausedFrom=null;transition=null;t=0;runTime=0;metaBosses=0;metaTimePoints=0;metaSavedAt=0;level=1;xp=owns('B1-13')?4:0;xpNeeded=10;orbs=[];choices=[];score=0;hearts=MAX_HEARTS;lastRare=null;
@@ -1187,6 +1335,12 @@ function startRun(mode,skill=baseSkills[0]){
  secret=false;secretTime=0;secretType=0;golden=null;goldenAppeared=false;secondAppeared=false;combo=0;comboTime=0;threat=0;arcs=[];flashes=[];notice=0;noticeText='';
  keys.clear();last=0;state='playing';overlay.classList.add('hidden');
  overlay.classList.remove('upgrade-overlay','game-over','debug-overlay','talent-overlay','pause-overlay','gear-overlay','skill-overlay','ranch-overlay');
+ if(pfohlenCombat){
+  const foals=mode==='regular'&&!player.immortal?(typeof PfertRanch!=='undefined'&&ranchData&&PfertRanch.selectedFoals?.(ranchData)||[]):[];
+  const allocations=Object.fromEntries(foals.map(item=>[item.id,metaAvailable&&metaData.ranchId&&metaData.ranchId===ranchData.profileId?PfertMeta.foalRanks?.(metaData,item.id):null]));
+  pfohlenRun=pfohlenCombat.create(foals,allocations);
+  updatePfohlenMotion(0,true);
+ }
 }
 function cancelCharge(){keys.clear();if(player){player.charging=false;player.charge=0}}
 function pauseGame(){
@@ -1411,7 +1565,7 @@ function bindHomeControls(){
 function goToStartMenu(){
  leaveDebugTalents();
  if(typeof PfertSound!=='undefined')PfertSound.stopMusic();
- state='menu';runMode='regular';player=null;boss=null;homeSelection=0;cameraY=0;precisionFlight=null;
+ state='menu';runMode='regular';player=null;boss=null;pfohlenRun=pfohlenCombat?.create();homeSelection=0;cameraY=0;precisionFlight=null;
  overlay.classList.remove('game-over','debug-overlay','skill-overlay','ranch-overlay','pause-overlay','gear-overlay','hidden');
  overlay.innerHTML=startMenuMarkup;
  cancelCharge();padBlocked=true;bindHomeControls();
@@ -1444,8 +1598,12 @@ function grantDebugTalentPoints(){
  const openTalentTree=state==='talents'||atHome;
  if(openTalentTree||runMode==='debug'){
   if(runMode==='debug')useDebugTalents();
-  metaData={...metaData,points:metaData.points+360};
-  metaSave();
+  changeTalents(latest=>({...latest,points:latest.points+360}),()=>{
+   if(atHome&&['menu','over'].includes(state))showTalents();
+   else if(state==='talents')renderTalents();
+   else{notice=3;noticeText='DEBUG · +360 TALENTPUNKTE'}
+  });
+  return;
  }else{
   const base=debugTalents??metaData;
   debugTalents={...base,points:base.points+360};
@@ -1605,20 +1763,27 @@ function offerCards(){
  const pool=available.filter(card=>!card.repeatable&&!card.rare);
  const rarePool=available.filter(card=>card.rare&&runTime>=120&&card.requires.every(group=>group.some(id=>upgrades[id]>0)));
  if(pool.length<3)pool.push(...available.filter(card=>card.repeatable));
- if(pool.length===0)return
+ const pfohlenCard=pfohlenRun?.units.length?pfohlenCombat.offer(pfohlenRun,{
+  compatible:!laserBuild&&activeWeapon()<0,
+  hasElement:player.skill.id==='element'||player.skill.id==='salvo'||!!weaponElements[activeWeapon()]||upgrades.frost>0||upgrades.ember>0,
+  time:runTime
+ }):null;
+ if(!pool.length&&!pfohlenCard)return;
  choices=[];
  if(rarePool.length){
   const weighted=rarePool.flatMap(card=>Array(card.id===lastRare?1:3).fill(card));
   const rare=weighted[Math.floor(rand(0,weighted.length))];
   if(!specialCards.has(rare.id)||Math.random()<.25){choices.push(rare);lastRare=rare.id}
  }
- while(choices.length<3&&pool.length){
-  const preferred=choices.length===2&&!choices.some(card=>player.skill.cards.includes(card.id))?
+ const regularChoices=pfohlenCard?2:3;
+ while(choices.length<regularChoices&&pool.length){
+  const preferred=choices.length===regularChoices-1&&!choices.some(card=>!card.foalId&&player.skill.cards.includes(card.id))?
    pool.filter(card=>player.skill.cards.includes(card.id)):[];
   const card=drawCard(preferred.length?preferred:pool);
   if(preferred.length)pool.splice(pool.indexOf(card),1);
   choices.push(card);
  }
+ if(pfohlenCard)choices.push(pfohlenCard);
  state='upgrade';selectedCard=0;padBlocked=true;cancelCharge();overlay.classList.remove('hidden');overlay.classList.add('upgrade-overlay');
  sound('levelUp');
  overlay.innerHTML='<h2>Verbesserung wählen</h2><div class="cards">'+choices.map(cardButton).join('')+'</div><p class="hint">Klicken, 1 / 2 / 3 oder Pfeile / A D + Enter · Controller: Steuerkreuz + '+padHint(2)+'</p>';
@@ -1639,8 +1804,12 @@ function selectCard(i,focus=true){
 function chooseCard(i){
  if(state!=='upgrade'||!choices[i])return;
  buildCards=null;
- const card=choices[i];upgrades[card.id]++;if(card.id==='healing')heal(1);sound(card.rare?'synergy':'card');xp-=xpNeeded;level++;xpNeeded=Math.min(1500,Math.ceil(xpNeeded*(level<10?1.5:1.12)));choices=[];state='playing';cancelCharge();
- overlay.classList.add('hidden');overlay.classList.remove('upgrade-overlay');notice=2.4;noticeText=card.title.toUpperCase()+' · RANG '+upgrades[card.id];if(xp>=xpNeeded)offerCards();
+ const card=choices[i];
+ if(card.foalId){if(!pfohlenCombat.choose(pfohlenRun,card))return}
+ else upgrades[card.id]++;
+ if(card.id==='healing')heal(1);sound(card.rare?'synergy':'card');xp-=xpNeeded;level++;xpNeeded=Math.min(1500,Math.ceil(xpNeeded*(level<10?1.5:1.12)));choices=[];state='playing';cancelCharge();
+ overlay.classList.add('hidden');overlay.classList.remove('upgrade-overlay');notice=2.4;noticeText=card.title.toUpperCase()+
+  (card.foalId?' · PFOHLEN '+card.foalId:' · RANG '+upgrades[card.id]);if(xp>=xpNeeded)offerCards();
 }
 function activeWeapon(){
  if(player.weapon>=0)return player.effects[player.weapon]>0?player.weapon:-1;
@@ -2004,7 +2173,172 @@ function shotInterval(){
  const base=weapon<0&&player.skill.id==='laser'?.31*laserIntervalScale:weapon===3?Math.max(.42,.34*(1+cardValues.duration(upgrades.duration)+cardValues.cellar(upgrades.cellar))+.04):(intervals[weapon]||.24);
  const rate=1+.03*(metaCount('A1',[11,12,14,15,17,18,19])+2*Number(owns('A1-21')));
  const gearRate=1+gearBonus('autoRate')+gearBonus(weapon<0?'standardRate':'wineRate');
- return base/(rate*playerFireRate*gearRate)*(owns('A1-23')?1.25:1)/(owns('W3-23')?(weapon>=0?1.75:.85):1);
+ const duo=weapon<0&&player.skill.id!=='laser'&&pfohlenRun?.units.length?pfohlenCombat.pfertTempo(pfohlenRun,runTime):1;
+ return base/(rate*playerFireRate*gearRate*duo)*(owns('A1-23')?1.25:1)/(owns('W3-23')?(weapon>=0?1.75:.85):1);
+}
+function pfohlenCorridor(x,margin){
+ const samples=[x-margin,x+margin];
+ if(precisionFlight)return precisionPoints(precisionFlight.profile,precisionFlight.elapsed*precisionSpeed,...samples)
+  .reduce(({top,bottom},point)=>({top:Math.max(top,point.top),bottom:Math.min(bottom,point.bottom)}),{top:62,bottom:H});
+ if(starCave){
+  const lane=starCave.lane||(starRoute?.upper?'upper':player.y<290?'upper':'lower');
+  for(const [offset] of caveProfile){const edge=starCave.x+offset;if(edge>samples[0]&&edge<samples[1])samples.push(edge)}
+  return samples.reduce(({top,bottom},at)=>{
+   const edge=caveSection(at);
+   return !edge?{top,bottom}:{top:Math.max(top,lane==='lower'?edge.dividerBottom:edge.top),
+    bottom:Math.min(bottom,lane==='upper'?edge.dividerTop:edge.bottom)};
+  },{top:62,bottom:H});
+ }
+ if(!arenaFlight()){
+  const phase=(((secret?secretTime:t)*terrainSpeed)%terrainSegment+terrainSegment)%terrainSegment;
+  const start=Math.floor((samples[0]+phase)/terrainSegment)*terrainSegment-phase+terrainSegment;
+  if(start<samples[1])samples.push(start);
+ }
+ return samples.reduce(({top,bottom},at)=>{
+  const edge=flightEdges(at);
+  return {top:Math.max(top,edge.top),bottom:Math.min(bottom,edge.bottom)};
+ },{top:cameraY+64,bottom:cameraY+H-2});
+}
+function updatePfohlenMotion(dt,reset=false){
+ if(!pfohlenRun?.units.length)return;
+ pfohlenCombat.position(pfohlenRun,player,dt,pfohlenCorridor,runTime+(precisionFlight?.elapsed||0),
+  !!(precisionFlight||starCave),!!reducedMotion?.matches,reset);
+}
+function pfohlenStandardReference(){
+ const {id}=player.skill;
+ const mastery=cardValues.mastery(upgrades.mastery);
+ const ordinaryTalents=1+.03*metaCount('A1',[1,2,3,4,6,7,8,9])+(owns('A1-23')?1.20:0);
+ const skill=id==='laser'?1.22*laserDamageScale*(1+(cardValues.duration(upgrades.duration)+cardValues.cellar(upgrades.cellar))*.55)*
+  (1+.08*Number(owns('A1-5'))+.16*Number(owns('A3-23'))):
+  id==='precision'?1.77*(1+.08*Number(owns('A2-5'))+.16*Number(owns('A2-23'))):id==='element'?.90:1;
+ return 1.5*playerHitDamage*skill*(owns('S1')?1.06:1)*cardValues.damage(upgrades.damage)*(1+mastery)*
+  ordinaryTalents*(1+(owns('Q1')?.09:0))*gearAttackFactor('standardDamage');
+}
+function pfohlenShoot(unit,angle,amount,kind){
+ if(!unit.visible||bullets.length>=bulletLimit||
+  bullets.reduce((sum,b)=>sum+Number(!!b.foalId&&!b.dead),0)>=pfohlenCombat.maxProjectiles)return;
+ const speed=470*(1+.03*pfohlenCombat.rank(unit,'pfeilschweif'));
+ const {shell,light}=PfertRanch.palettes[unit.item.palette]||PfertRanch.palettes[0];
+ const x=unit.x+17,y=unit.y-3,edge=pfohlenCorridor(x,0);
+ if(y-3<=edge.top||y+3>=edge.bottom)return;
+ bullets.push({x,y,vx:speed*Math.cos(angle),vy:speed*Math.sin(angle),w:9,h:6,
+  life:1.75*(1+.04*pfohlenCombat.rank(unit,'weitflug')),age:0,foalId:unit.id,foalKind:kind,
+  foalPierce:kind==='standard'&&unit.cards.pierce?1:0,style:'pfohlen',damage:amount,colors:{shell,light},hit:new Set()});
+}
+function pfohlenAim(unit){
+ let target=null,dist=Infinity;
+ for(const e of enemies){
+  if(e.hp<=0||e.exited||!aimVisible(e))continue;
+  const dx=e.x-unit.x,dy=e.y-unit.y;
+  if(dx<35||Math.abs(dy)>58||Math.abs(dy/dx)>.14||dx>=dist)continue;
+  target=e;dist=dx;
+ }
+ if(!target)target=bossAimPoint(unit.x,unit.y);
+ return target&&aimVisible(target)?clamp(Math.atan2(target.y-unit.y,target.x-unit.x),-.14,.14):0;
+}
+function updatePfohlenFire(dt){
+ if(!pfohlenRun?.units.length||inPrecisionFlight())return;
+ const reference=pfohlenStandardReference();
+ for(const unit of pfohlenRun.units){
+  unit.cooldown-=dt;
+  if(!unit.visible)continue;
+  if(unit.lookAt<=runTime){
+   unit.aim=pfohlenAim(unit);
+   unit.lookAt=runTime+.53*(1-.04*pfohlenCombat.rank(unit,'zielwechsel'));
+  }
+  if(unit.cooldown<=0){
+   unit.attacks++;
+   const amount=pfohlenCombat.shotAmount(unit,runTime,reference);
+   const wobble=Math.sin(unit.attacks*2.39+unit.index)*.014*(1-.03*pfohlenCombat.rank(unit,'zielruhe'));
+   pfohlenShoot(unit,unit.aim+wobble,amount,'standard');
+   if(unit.cards.fan&&unit.attacks%5===0){
+    const side=amount*.23*(1+.04*pfohlenCombat.rank(unit,'breitspur'));
+    for(const angle of [-.24,.24])pfohlenShoot(unit,unit.aim+angle,side,'side');
+   }
+   const time=.24/(playerFireRate*pfohlenCombat.tempo(unit,runTime));
+   unit.cooldown=Math.max(.001,unit.cooldown+time);
+  }
+  if(unit.extraSalvo){
+   unit.extraSalvo=false;
+   for(const angle of [-.14,.14])pfohlenShoot(unit,unit.aim+angle,reference*.035,'side');
+  }
+ }
+}
+function pfohlenPfertFactor(source,target){
+ return source.pfohlenStandard&&pfohlenRun?.units.length?pfohlenCombat.pfertFactor(pfohlenRun,target,runTime):1;
+}
+function notePfohlenPfertHit(source,target,segment){
+ if(!source.pfohlenMain||!pfohlenRun?.units.length)return;
+ const elements=source.elements;
+ pfohlenCombat.pfertHit(pfohlenRun,target,runTime,{main:true,manual:source.pfohlenManual,standard:source.pfohlenStandard,segment,
+  element:!!(elements&&(elements.fire>0||elements.frost>0||elements.earth||elements.lightning))});
+}
+function applyPfohlenFollowups(unit,b,e,amount){
+ const follow=pfohlenCombat.followups(pfohlenRun,unit,b,e,runTime,amount);
+ if(e.hp>0&&follow.slow){
+  e.slow=Math.max(e.slow||0,follow.slow);e.slowTime=Math.max(e.slowTime||0,.6);eruptElement('frost',e);
+ }
+ if(e.hp>0&&follow.ember){
+  e.pfohlenEmberDps=Math.max(e.pfohlenEmberUntil>runTime?e.pfohlenEmberDps:0,amount*.40);
+  e.pfohlenEmberUntil=Math.max(e.pfohlenEmberUntil||0,runTime+.8);eruptElement('fire',e);
+ }
+ if(e.hp>0&&follow.pulse)damageEnemy(e,follow.pulse,e.x,e.y,false);
+ if(follow.chain){
+  let next=null,minDistance=follow.chain**2;
+  for(const target of enemies){
+   if(target===e||target.hp<=0||target.exited||!aimVisible(target))continue;
+   const distance=(e.x-target.x)**2+(e.y-target.y)**2;
+   if(distance<minDistance){minDistance=distance;next=target}
+  }
+  if(next){
+   if(arcs.length<36)arcs.push({x:e.x,y:e.y,tx:next.x,ty:next.y,life:.16,maxLife:.16});
+   damageEnemy(next,amount*.35,next.x,next.y,false);
+  }
+ }
+ if(follow.cover)for(const angle of [-.29,.29])pfohlenShoot(unit,unit.aim+angle,amount*.24,'side');
+}
+function resolvePfohlenProjectile(b){
+ if(b.life<=0)return;
+ const unit=pfohlenRun.units.find(unit=>unit.id===b.foalId);
+ if(!unit){b.dead=true;return}
+ const impact=(target,segment)=>{
+  b.hit.add(target);
+  const own=pfohlenCombat.hitAmount(pfohlenRun,unit,b,target,runTime,segment);
+  const amount=own*directHitGuard(target,b,segment,b.x,b.y);
+  if(segment)damagePart(target,amount,b.x,b.y,1,false);
+  else{
+   target.lastCharged=false;target.lastImpact=b.style;
+   damageEnemy(target,amount,b.x,b.y,false);
+   applyPfohlenFollowups(unit,b,target,amount);
+  }
+  if(b.foalPierce>0){
+   b.foalPierce--;b.damage*=.45;b.foalKind='pierced';
+  }else b.dead=true;
+ };
+ for(const e of enemies){
+  if(e.hp>0&&!e.exited&&!b.hit.has(e)&&hit(b,e)){
+   impact(e,false);if(b.dead)return;
+  }
+ }
+ if(boss)for(const segment of boss.parts){
+  if(segment.hp>0&&!b.hit.has(segment)&&partHit(b,boss,segment)){
+   impact(segment,true);if(b.dead||!boss)return;
+  }
+ }
+}
+function drawPfohlen(){
+ if(!pfohlenRun?.units.length||typeof PfertRanchArt==='undefined')return;
+ for(const unit of pfohlenRun.units){
+  if(!unit.visible)continue;
+  if(PfertRanchArt.drawFlight)PfertRanchArt.drawFlight(c,unit.item,unit.x,unit.y,unit.pose,1);
+  else PfertRanchArt.draw(c,unit.item,unit.x,unit.y,1,true,unit.pose,1);
+ }
+}
+function drawPfohlenShot(b){
+ const x=Math.round(b.x),y=Math.round(b.y);
+ c.fillStyle='#242438';c.fillRect(x-5,y-2,10,5);
+ c.fillStyle=b.colors.shell;c.fillRect(x-4,y-1,8,3);
+ c.fillStyle=b.colors.light;c.fillRect(x-1,y,4,1);
 }
 function updateAutoFire(dt){
  const weapon=activeWeapon();
@@ -2040,6 +2374,7 @@ function fireSpecial(){
  const remaining=player.effects[weapon]-cost;
  player.specialCount++;
  player.metaLastSpecial=!free&&remaining<=1e-9;
+ if(pfohlenRun?.units.length)pfohlenCombat.manual(pfohlenRun,runTime);
  fireCharge(true);
  if(free)player.freeSpecialUsed=true;
  else {player.effects[weapon]=remaining>1e-9?remaining:0;if(!player.effects[weapon])startWineEcho(weapon)}
@@ -2289,6 +2624,10 @@ function fireCharge(special=false){
   player.autoCooldown=shotInterval();player.autoWeapon=weapon;
  }
  if(weapon>=0){for(const b of bullets.slice(firstNew))b.damage*=1.15;for(const beam of beams.slice(firstBeam))beam.damage*=1.15}
+ if(pfohlenRun?.units.length){
+  const main=style==='light'||style==='port'||style==='storm'?beams[firstBeam]:bullets[firstNew];
+  if(main){main.pfohlenMain=true;main.pfohlenManual=charged;main.pfohlenStandard=!charged&&weapon<0;}
+ }
  const attackFactor=gearAttackFactor(charged?'specialDamage':weapon>=0?'wineDamage':'standardDamage');
  const bossFactor=gearFactor('bossDamage');
  for(const attack of [...bullets.slice(firstNew),...beams.slice(firstBeam)]){
@@ -2404,8 +2743,9 @@ function spawnLaterMainWaves(previousTime){
   if(offset>=17)unit.fireAlongLane=true;
  }
 }
+function pfohlenEnemyHealth(hp){return hp*(pfohlenRun?.balance.health??1)}
 function enemy(i,y){
- const elite=t>120&&Math.random()<Math.min(.22,.06+t/4500), hp=Math.round([2,3,4,5,4,6,6,9,9,14][i]*(1+threat*enemyHealthThreatScale)*(elite?1.4:1))*(elite?1:.9)*2*(i===0?2:1);
+ const elite=t>120&&Math.random()<Math.min(.22,.06+t/4500), hp=pfohlenEnemyHealth(Math.round([2,3,4,5,4,6,6,9,9,14][i]*(1+threat*enemyHealthThreatScale)*(elite?1.4:1))*(elite?1:.9)*2*(i===0?2:1));
  const sizes=[[42,42],[56,46],[54,34],[46,54],[58,34],[46,58],[60,44],[52,54],[60,48],[78,62]][i];
  const unit={i,x:W+sizes[0]/2+8,y:y??270,w:sizes[0],h:sizes[1],hp,max:hp,age:0,fire:rand(1,2.8),speed:rand(65,100)+Math.min(t/20,90),phase:rand(0,6),flash:0,elite,slow:0,slowTime:0,burnLife:0,burnDps:0};
  enemies.push(unit);
@@ -2427,7 +2767,7 @@ function spawnRearWave(previousTime){
  const lanes=rearLanes.filter(y=>Math.abs(y-player.y)>=90);
  for(const y of lanes.slice(0,2)){
   const unit=enemy(4,y);
-   Object.assign(unit,{rear:true,x:-unit.w/2-8,speed:195,elite:false,hp:8,max:8});
+   Object.assign(unit,{rear:true,x:-unit.w/2-8,speed:195,elite:false,hp:pfohlenEnemyHealth(8),max:pfohlenEnemyHealth(8)});
  }
 }
 function updateFormation(previousTime){
@@ -2520,7 +2860,7 @@ function spawnBlocker(previousTime){
  const index=blockerOffsets.findIndex(offset=>previousTime<cycleStart+offset&&t>=cycleStart+offset);
  if(index<0||enemies.some(unit=>unit.blocker))return;
  const unit=enemy(9,(cycle+index)%2===0?205:395);
- const hp=2*Math.round(55*(1+threat*enemyHealthThreatScale));
+ const hp=pfohlenEnemyHealth(2*Math.round(55*(1+threat*enemyHealthThreatScale)));
  Object.assign(unit,{blocker:true,lifetime:blockerDuration,x:W+165+8,w:330,h:210,speed:24,elite:false,hp,max:hp});
 }
 function spawnBlockerPatrol(dt){
@@ -2532,7 +2872,7 @@ function spawnBlockerPatrol(dt){
  if(!blockerPatrolQueue.length)blockerPatrolQueue=blockerPatrols.slice();
  const index=Math.floor(Math.random()*blockerPatrolQueue.length);
  const [patrol]=blockerPatrolQueue.splice(index,1);
- const unit=enemy(9,patrol.fromY),hp=2*Math.round(patrol.hp*(1+threat*enemyHealthThreatScale));
+ const unit=enemy(9,patrol.fromY),hp=pfohlenEnemyHealth(2*Math.round(patrol.hp*(1+threat*enemyHealthThreatScale)));
  const edge=patrol.side===1?W+patrol.w/2+8:-patrol.w/2-8;
  Object.assign(unit,{blocker:true,patrol,edge,x:edge,w:patrol.w,h:patrol.h,hp,max:hp,
   elite:false,lifetime:patrolDuration,sweepTime:0});
@@ -2552,7 +2892,7 @@ function moveBlockerPatrol(e,dt){
 const regularEntryLanes=[270,170,375,225,425,125,320,460,200,345,285];
 function spawnRareEnemy(y){
  if(!rareEnemyQueue.length)rareEnemyQueue=shuffled(rareEnemies);
- const rareEnemy=rareEnemyQueue.pop(),hp=16*(1+threat*enemyHealthThreatScale);
+ const rareEnemy=rareEnemyQueue.pop(),hp=pfohlenEnemyHealth(16*(1+threat*enemyHealthThreatScale));
  const enemy={i:0,rareEnemy,x:W+38,y,w:60,h:54,hp,max:hp,age:0,fire:1.45,
   speed:112,phase:0,flash:0,elite:false,slow:0,slowTime:0,burnLife:0,burnDps:0};
  if(runMode==='regular'&&!secret&&!player.immortal&&ranchWritable&&ranchRunTime<900&&PfertRanch.canStore(ranchData)){
@@ -2641,12 +2981,18 @@ function extraHostileShot(shot,side){
   vy:shot.vx*Math.sin(angle)+shot.vy*Math.cos(angle),
   life:shot.burstAt||shot.life,burstAt:0,bonus:true};
 }
+function pushHostileShot(shot){
+ shots.push(shot);
+ if(!pfohlenRun?.units.length)return;
+ const extra=pfohlenCombat.hostileExtra(pfohlenRun,shot,shots.length<216&&!inPrecisionFlight());
+ if(extra)shots.push(extra);
+}
 function emitHostileShot(shot){
  if(shots.length>=216)return;
  if(shot.fromBoss){
-  shots.push(shot);
+  pushHostileShot(shot);
   if(++bossShotCount%4===0&&shots.length<216){
-   shots.push(extraHostileShot(shot,bossShotCount%8===0?-1:1));
+   pushHostileShot(extraHostileShot(shot,bossShotCount%8===0?-1:1));
   }
   return;
  }
@@ -2654,7 +3000,7 @@ function emitHostileShot(shot){
  enemyShotBudget+=3;
  if(enemyShotBudget<4&&!shot.burstAt)return;
  enemyShotBudget-=4;
- shots.push(shot);
+ pushHostileShot(shot);
 }
 function projectile(x,y,vx,vy,color,size,options){
  if(shots.length>=216)return;
@@ -2893,7 +3239,7 @@ function burstHostileShot(shot){
  if(!aimVisible(shot))return;
  for(let i=0;i<shot.burstCount;i++){
   const angle=shot.kind==='mine'?i*2*Math.PI/shot.burstCount:(i-(shot.burstCount-1)/2)*.23;
-  projectile(shot.x,shot.y,shot.direction*Math.cos(angle)*135,Math.sin(angle)*135,'',8,{kind:'needle',fromBoss:shot.fromBoss});
+  projectile(shot.x,shot.y,shot.direction*Math.cos(angle)*135,Math.sin(angle)*135,'',8,{kind:'needle',fromBoss:shot.fromBoss,...(pfohlenRun?.units.length?{burstChild:true}:null)});
  }
 }
 
@@ -2906,6 +3252,7 @@ function podReload(){
 }
 function grazeShot(shot){
  shot.grazed=true;
+ if(pfohlenRun?.units.length&&player.pfohlenMoving)pfohlenCombat.dodge(pfohlenRun,runTime);
  if(owns('V1-13'))player.metaGrazeSpeed=2;
  if(owns('V1-22')&&player.metaGrazeInvCooldown<=0){
   player.inv=Math.max(player.inv,.6);
@@ -3013,6 +3360,7 @@ function flightSummary(){
  return '<dl class="flight-stats" aria-label="Rundenstatistik">'+stats.map(([label,value])=>
   '<div><dt>'+label+'</dt><dd>'+numberLabel.format(value)+'</dd></div>').join('')+'</dl>';
 }
+function talentProgressText(){return 'Talentpunkte · Spielzeit +'+metaTimePoints+' · Bosse +'+metaBosses+' · nächster Zeit-Punkt in '+clock(Math.ceil(600-metaData.seconds))}
 let lastRoast=-1;
 function showHitFrame(){
  const f=player?.fatalFrame;if(!f||state!=='over')return;
@@ -3042,7 +3390,7 @@ function end(died=true,victory=false){
  let talentProgress='';
  if(metaAvailable){
   bankRunTalents(0,true);
-  talentProgress='<p class="run-stats">Talentpunkte · Spielzeit +'+metaTimePoints+' · Bosse +'+metaBosses+' · nächster Zeit-Punkt in '+clock(Math.ceil(600-metaData.seconds))+'</p>';
+  talentProgress='<p class="run-stats" id="run-talent-progress">'+talentProgressText()+'</p>';
  }
  state='over';cancelCharge();overlay.classList.remove('hidden');overlay.classList.remove('upgrade-overlay','pause-overlay','gear-overlay');overlay.classList.add('game-over');
  let roast=Math.floor(rand(0,roasts.length));if(roast===lastRoast)roast=(roast+1)%roasts.length;lastRoast=roast;
@@ -3067,7 +3415,7 @@ function setupSegments(b){
  b.parts=layout.map(part=>{
   const xs=part.points.map(point=>point[0]),ys=part.points.map(point=>point[1]);
   const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys);
-  const hp=Math.ceil(baseHealth*(part.weight||1)/weight)*healthMultiplier;
+  const hp=pfohlenEnemyHealth(Math.ceil(baseHealth*(part.weight||1)/weight)*healthMultiplier);
   return {...part,dx:(left+right)/2,dy:(top+bottom)/2,w:right-left,h:bottom-top,hp,max:hp,flash:0};
  });
  b.hp=b.parts.reduce((sum,p)=>sum+p.hp,0);b.max=b.hp;return b;
@@ -3129,7 +3477,8 @@ function traceBeam(beam,angle,length,dealsDamage){
   if(!inBeam)continue;
   const {x,y}=impactPoint(e.x,e.y);
   e.lastCharged=!!beam.charged;e.lastImpact=beam.style||'port';
-  damageEnemy(e,modifyDirectHit(e,beam.damage,source,false,x,y),x,y);
+  damageEnemy(e,modifyDirectHit(e,beam.damage*pfohlenPfertFactor(beam,e),source,false,x,y),x,y);
+  notePfohlenPfertHit(beam,e,false);
   beamHit(e,beam.damage,x,y);
  }
  if(boss)for(const part of [...boss.parts]){
@@ -3137,7 +3486,8 @@ function traceBeam(beam,angle,length,dealsDamage){
   if(part.hp<=0||beam.hitTargets?.has(part)||!partHit(rect,boss,part))continue;
   const {x,y}=impactPoint(boss.x+part.aim[0],boss.y+part.aim[1]);
   const amount=beam.damage*(beam.charged?.35:1)*(beam.charged&&owns('Q8')?1.15:1);
-  damagePart(part,modifyDirectHit(part,amount,source,true,x,y),x,y,beam.bossFactor??1);
+  damagePart(part,modifyDirectHit(part,amount*pfohlenPfertFactor(beam,part),source,true,x,y),x,y,beam.bossFactor??1);
+  notePfohlenPfertHit(beam,part,true);
   beamHit(part,amount,x,y);
  }
  return false;
@@ -3206,12 +3556,12 @@ function modifyDirectHit(target,amount,source,isBoss,x,y){
  if(target.burnLife>0||target.slowTime>0)bonus+=.03*metaCount('A3',[1,2,3,4,6,7,8,9]);
  return amount*(1+bonus)*(owns('A3-23')?.9:1)*directHitGuard(target,source,isBoss,x,y);
 }
-function damageEnemy(e,amount,x,y){
+function damageEnemy(e,amount,x,y,pfertAttack=true){
  if(e.hp<=0)return;
  e.metaLastDamage=amount;
  const armored=e.patrol?.sprite==='lantern'||e.patrol?.sprite==='bird';
  sound('hit',{type:e.i,x,armored});
- const finisher=e.hp/e.max<.35?1+cardValues.execute(upgrades.execute):1;
+ const finisher=pfertAttack&&e.hp/e.max<.35?1+cardValues.execute(upgrades.execute):1;
  e.hp-=amount*finisher;e.flash=.085;
  particle(x,y,'#e8faff',5);
  if(flashes.length<28)flashes.push({x,y,r:12,life:.08,maxLife:.08,magic:['frost','chain','port','storm','light','vortex','prism','orbit'].includes(e.lastImpact)});
@@ -3256,7 +3606,7 @@ function onHit(b,e,x,y){
   player.metaElementHits=(player.metaElementHits||0)+1;
   if(player.metaElementHits%10===0){const duration=1+.12*metaCount('A3',[5,10]);if(owns('A3-13')){const burnBonus=1+.06*(metaCount('A3',[11,12,14,15,17,18,19])+2*Number(owns('A3-21')));e.burnLife=Math.max(e.burnLife||0,2*duration);e.burnDps=Math.max(e.burnDps||0,b.damage*.45*(e.aim?b.bossFactor??1:1)*burnBonus*(owns('A3-23')?2.50:1))}if(owns('A3-16')){e.slow=Math.max(e.slow||0,.45);e.slowTime=Math.max(e.slowTime||0,2*duration)}}
   if(owns('A3-20')&&runTime>=(player.metaSparkReady||0)){const target=enemies.filter(v=>v!==e&&v.hp>0).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];if(target){player.metaSparkReady=runTime+1;arcs.push({x,y,tx:target.x,ty:target.y,life:.16,maxLife:.16});damageEnemy(target,b.damage*.75*(owns('A3-23')?2.50:1),target.x,target.y);eruptElement('lightning',target)}}
-  if(upgrades.shatter>0&&e.slowTime>0&&e.burnLife>0&&!(e.shatterCooldown>0)){
+  if(upgrades.shatter>0&&e.slowTime>0&&(e.burnLife>0||e.pfohlenEmberUntil>runTime)&&!(e.shatterCooldown>0)){
    e.shatterCooldown=.4;ring(x,y,'#bbf4ff',62+upgrades.shatter*8);flashes.push({x,y,r:35,life:.1,maxLife:.1});sound('shatter');
    for(const target of enemies)if(target.hp>0&&Math.hypot(target.x-x,target.y-y)<70){
     damageEnemy(target,b.damage*cardValues.shatter(upgrades.shatter),target.x,target.y);
@@ -3296,10 +3646,10 @@ function onHit(b,e,x,y){
   }ring(x,y,'#c7ffff',34);sound('split');
  }
 }
-function damagePart(part,amount,x,y,bossFactor=1){
+function damagePart(part,amount,x,y,bossFactor=1,pfertAttack=true){
  if(!boss||part.hp<=0)return;
  if(boss.i===0&&boss.breakChoice==='armor'&&part.role===0)amount*=1.6;
- part.hp=Math.max(0,part.hp-amount*bossFactor*(part.hp/part.max<.35?1+cardValues.execute(upgrades.execute):1));part.flash=.1;particle(x,y,'#fff0c8',8);if(flashes.length<28)flashes.push({x,y,r:18,life:.09,maxLife:.09});
+ part.hp=Math.max(0,part.hp-amount*bossFactor*(pfertAttack&&part.hp/part.max<.35?1+cardValues.execute(upgrades.execute):1));part.flash=.1;particle(x,y,'#fff0c8',8);if(flashes.length<28)flashes.push({x,y,r:18,life:.09,maxLife:.09});
  if(part.hp===0){sound('segment',{x});addRage(15,'killRage');score+=500;const life=.55;rings.push({x:boss.x+part.aim[0],y:boss.y+part.aim[1],fracture:true,life,maxLife:life});particle(x,y,'#ffbe7b',18);shake=4;notice=1.5;noticeText='SEGMENT ZERSTÖRT!'}
  if(boss.i===0&&part.hp===0&&!boss.breakChoice&&(part.role===1||part.role===2)){
   boss.breakChoice=part.role===1?'armor':'arm';
@@ -3545,6 +3895,7 @@ function encounterThreat(time,cards,hasWine){
 function movePilot(dt){
  const dx=clamp(Number(keys.has('ArrowRight')||keys.has('KeyD'))-Number(keys.has('ArrowLeft')||keys.has('KeyA'))+padMove.x,-1,1);
  const dy=clamp(Number(keys.has('ArrowDown')||keys.has('KeyS'))-Number(keys.has('ArrowUp')||keys.has('KeyW'))+padMove.y,-1,1);
+ if(pfohlenRun?.units.length)player.pfohlenMoving=Math.hypot(dx,dy)>.16;
  const v1=.03*(metaCount('V1',[1,2,3,4,6,7,8,9,11,12,14,15,17,18,19])+2*Number(owns('V1-21')))+(owns('V1-23')?.75:0)+(player.metaGrazeSpeed>0?.24:0)+(player.metaHitSpeed>0?.45:0)+(owns('V1-20')&&runTime-(player.metaLastHit||0)>=2?.15:0)+(hearts<=2?.09*metaCount('V3',[5,10]):0)+(hearts<=1&&owns('V3-22')?.45:0);
  const len=Math.max(1,Math.hypot(dx,dy)),speed=(activeWeapon()===4?300:220)*1.15*1.05*1.15*(1+cardValues.agility(upgrades.agility))*(owns('S2')?1.06:1)*(owns('B2-23')?.9:1)*(owns('V2-23')?.88:1)*(player.metaBossSpeed>0?1.30:1)*(1+v1+(owns('Q1')?.09:0)+(player.metaQ10Speed>0&&owns('Q10')?.24:0))*(player.metaBottleSpeed>0?1.30:1);
  player.bank=(player.bank||0)+(dy/len-(player.bank||0))*Math.min(1,dt*9);
@@ -3561,6 +3912,7 @@ function startQueuedPrecisionFlight(dt){
  nextPrecisionAt=t+precisionInterval;precisionQueued=false;
  player.y=clamp(player.y-cameraY,86,H-24);cameraY=0;
  player.muzzle=0;player.charging=false;player.charge=0;
+ updatePfohlenMotion(0,true);
  return true;
 }
 function updatePrecisionFlight(dt){
@@ -3585,10 +3937,11 @@ function updatePrecisionFlight(dt){
    if(state==='playing')player.y=(low+high)/2;
   }
  }
+ updatePfohlenMotion(step);
  if(flight.elapsed>=precisionDuration&&state==='playing'){
   precisionFlight=null;
   player.inv=Math.max(player.inv,.8);
-  keepPilotInFlight(0);
+  keepPilotInFlight(0);updatePfohlenMotion(0,true);
  }
 }
 function updateGameplay(dt){
@@ -3661,6 +4014,7 @@ function updateGameplay(dt){
  if(state!=='playing')return;
  updateStarRoute(dt);
  if(arenaFlight()&&cameraY!==0)keepPilotInFlight(0);
+ updatePfohlenMotion(dt);updatePfohlenFire(dt);
  for(let i=0,count=bullets.length;i<count;i++){
   const b=bullets[i];
   const previousX=b.x,previousY=b.y;
@@ -3701,6 +4055,10 @@ function updateGameplay(dt){
   }
   b.stepX=b.x-previousX;b.stepY=b.y-previousY;
   if(starCave&&(projectileInCaveRock(b.x,b.y)||projectileInCaveRock((previousX+b.x)/2,(previousY+b.y)/2)))b.dead=true;
+  if(b.foalId&&!arenaFlight()){
+   const edge=flightEdges(b.x);
+   if(b.y<edge.top||b.y>edge.bottom)b.dead=true;
+  }
 
  }
  for(let i=0,count=shots.length;i<count;i++){
@@ -3748,6 +4106,11 @@ function updateGameplay(dt){
  for(const e of enemies){
   e.age+=dt;e.shatterCooldown=Math.max(0,(e.shatterCooldown||0)-dt);e.flash=Math.max(0,e.flash-dt);e.slowTime=Math.max(0,(e.slowTime||0)-dt);if(e.slowTime<=0)e.slow=0;
   if(e.burnLife>0&&e.hp>0){e.burnLife-=dt;e.metaLastDamage=e.burnDps*dt;e.hp-=e.metaLastDamage;eruptElement('fire',e);if(e.hp<=0)death(e)}
+  if(e.hp>0&&e.pfohlenEmberUntil>runTime){
+   const elapsed=Math.min(dt,e.pfohlenEmberUntil-runTime);
+   e.metaLastDamage=e.pfohlenEmberDps*elapsed;e.hp-=e.metaLastDamage;
+   eruptElement('fire',e);if(e.hp<=0)death(e);
+  }
   if(e.hp<=0||e.exited)continue;
   const oldX=e.x,oldY=e.y;
   const attackPhase=e.flight?.phase;
@@ -3801,11 +4164,13 @@ function updateGameplay(dt){
  for(const b of orbiters.length?bullets.concat(orbiters):bullets){
   if(b.dead)continue;
   const rocket=b.style==='rocket';
+  if(b.foalId){resolvePfohlenProjectile(b);if(state!=='playing')return;continue}
   if(rocket&&b.life<=0)continue;
   if(!rocket&&golden&&hit(b,golden)){score+=500;beginTransition('enter');break}
   for(const e of enemies){if(e.hp<=0||e.exited||b.hit.has(e)||!hit(b,e))continue;
    b.hit.add(e);e.lastCharged=!!(b.charged||b.sourceCharged);e.lastImpact=b.style;
-   damageEnemy(e,modifyDirectHit(e,b.damage||1,b,false,b.x,b.y),b.x,b.y);
+   damageEnemy(e,modifyDirectHit(e,(b.damage||1)*pfohlenPfertFactor(b,e),b,false,b.x,b.y),b.x,b.y);
+   notePfohlenPfertHit(b,e,false);
    if(!rocket)onHit(b,e,b.x,b.y);
    if(b.blast)splash(b);
    if(finishProjectileHit(b))break;
@@ -3813,7 +4178,8 @@ function updateGameplay(dt){
   if(boss&&!b.dead)for(const part of [...boss.parts]){
    if(!boss)break;if(part.hp<=0||b.hit.has(part)||!partHit(b,boss,part))continue;
    b.hit.add(part);const amount=(b.damage||1)*(b.charged?.35:1)*(b.charged&&owns('Q8')?1.15:1);
-   damagePart(part,modifyDirectHit(part,amount,b,true,b.x,b.y),b.x,b.y,b.bossFactor??1);
+   damagePart(part,modifyDirectHit(part,amount*pfohlenPfertFactor(b,part),b,true,b.x,b.y),b.x,b.y,b.bossFactor??1);
+   notePfohlenPfertHit(b,part,true);
    if(!rocket){
     const impact={...b,damage:amount};
     onHit(impact,part,b.x,b.y);b.fragmented=impact.fragmented;
@@ -4034,6 +4400,7 @@ function renderPrecisionFlight(){
  const {scene,profile,elapsed}=precisionFlight,travel=elapsed*precisionSpeed;
  PfertArt.background(c,scene,elapsed,0,1);
  PfertArt.terrain(c,scene,precisionPoints(profile,travel,0,W),travel,0);
+ drawPfohlen();
  PfertArt.horse(c,player,elapsed,chargeLimit());
  c.restore();
 }
@@ -4074,6 +4441,7 @@ function render(still=false){
   sceneLights.push({x:b.x,y:b.y,strength:.6,color:warm?'#ffba80':'#9edbff'});
   count++;
  }
+ if(player)drawPfohlen();
  drawBazaarChallenge();
  for(const e of enemies)drawEscortBand(e);
  for(const e of enemies){
@@ -4095,6 +4463,7 @@ function render(still=false){
  for(const d of deaths)PfertArt.death(c,d,levelIndex);
  for(const drop of gearDrops)if(!drop.returning)drawGearDrop(drop);
  for(const b of bullets){
+  if(b.foalId){drawPfohlenShot(b);continue}
   PfertArt.trail(c,b);
   if(b.style==='rocket')drawRocket(b.x,b.y,Math.atan2(b.vy,b.vx),true);
   else PfertArt.bullet(c,b);
@@ -4262,7 +4631,7 @@ requestAnimationFrame(frame);
   transition.elapsed=Math.min(3,transition.elapsed+dt);
   if(!transition.switched&&transition.elapsed>=1.5){
    transition.switched=true;elementalBursts=[];if(transition.direction==='enter')enterRuhr();else leaveRuhr();
-   cameraY=0;keepPilotInFlight(0);
+   cameraY=0;keepPilotInFlight(0);updatePfohlenMotion(0,true);
    render();transition.image=snapshot();
   }
   if(transition.elapsed>=3){transition=null;state='playing';keys.clear();padBlocked=true}

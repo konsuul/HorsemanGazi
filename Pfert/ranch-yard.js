@@ -175,7 +175,7 @@ const PfertRanchYard=(()=>{
  const slots=Array.from({length:7},(_,row)=>Array.from({length:23},(_,col)=>[37+col*14,7,108+row*12]))
   .flat().filter(([x,,y])=>((x-centerX)/163)**2+((y-130)/65)**2<.95);
  function actorsAt(data,time,still){
-  const foals=data.foals;
+  const foals=data.foals.filter(foal=>!data.missions?.[foal.id]||PfertRanch.availableFoal(data,foal.id));
   const actors=foals.map((item,i)=>{
    const [home,spread,y]=foals.length<=lanes.length?lanes[i]:slots[(i*47)%slots.length];
    const phase=item.id%31*.47+(still?0:time*Math.PI*2/(5+i%6)),move=still?0:Math.sin(phase);
