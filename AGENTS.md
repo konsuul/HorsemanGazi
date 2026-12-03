@@ -2,6 +2,8 @@
 
 Ein schlankes, direkt im Browser spielbares Canvas-Spiel. `Pfert/index.html` öffnen; keine Installation nötig. Änderungen einfach halten.
 
+Multiplayer bleibt für künftige Aufträge pausiert, einschließlich Koop, Online-Spiel, ChatGPT Sites und der Transport- und Hosting-Entwürfe. Die Punkte stehen gesammelt unter [Multiplayer · pausiert](Entwicklung/ROADMAP.md#multiplayer--pausiert). Nur eine ausdrückliche Freigabe des Nutzers hebt die Pause auf.
+
 Wenn der Nutzer einen Commit anfordert, den Commit anschließend auch auf GitHub pushen.
 
 Pfert verwendet semantische Versionierung (`MAJOR.MINOR.PATCH`). Die sichtbare Version steht in `Pfert/index.html` und wird gemeinsam mit der Änderung committet. Bei mehreren Änderungen in einer Veröffentlichung entscheidet die höchste erforderliche Stufe.
