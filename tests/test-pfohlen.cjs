@@ -316,6 +316,39 @@ function gameWith(storage = memory()) {
  }
  return {api: world.pfohlenTest, combat: vm.runInContext('PfertPfohlenCombat', world), events, controls, overlay};
 }
+test('Numpad-Division speichert genau drei zufällige Pfohlen je Druck am Hof', () => {
+ const storage = memory(), ranch = R.load(storage).data;
+ const egg = R.collect(ranch, R.rollEgg());
+ assert.ok(R.save(storage, ranch));
+ const {api, events, controls} = gameWith(storage);
+ const press = (code, repeat = false) => events.keydown({code, repeat, preventDefault() {}});
+ press('Slash');
+ assert.equal(api.get().state, 'menu');
+ press('NumpadDivide');
+ assert.equal(api.get().state, 'ranch');
+ press('NumpadDivide', true);
+ const first = R.load(storage).data;
+ assert.deepEqual(first.eggs, [egg]);
+ assert.deepEqual(first.foals.map(foal => foal.id), [2, 3, 4]);
+ assert.ok(new Set(first.foals.map(foal => foal.variantId)).size > 1);
+ controls.get('ranch-foal-2').onclick();
+ controls.get('ranch-combat-tree').onclick();
+ assert.ok(controls.has('ranch-talent-reifung'));
+ press('NumpadDivide');
+ assert.equal(R.load(storage).data.foals.length, 6);
+ api.startRun();
+ press('NumpadDivide');
+ assert.equal(R.load(storage).data.foals.length, 6);
+});
+
+test('Debug-Pfohlen werden bei zu wenig Platz nicht teilweise hinzugefügt', () => {
+ const ranch = R.load(memory()).data;
+ for (let i = 0; i < 42; i++) assert.ok(R.addDebugFoals(ranch));
+ const before = plain(ranch);
+ assert.equal(R.addDebugFoals(ranch), false);
+ assert.deepEqual(ranch, before);
+});
+
 function seededGame(count, talentData) {
  const storage = memory(), ranch = R.load(storage).data;
  const ids = Array.from({length: 4}, (_, i) => hatch(ranch, {palette: i, pattern: 3 - i}).id);

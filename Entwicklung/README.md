@@ -173,6 +173,8 @@ Ab 1:40 tauchen in den regulären Wellen drei Maschinen auf. Beim **Spurweber** 
 
 Das **Prisma-Observatorium** und die **Gezeitenwerft** folgen als sechster und siebter Hauptboss. Zum direkten Anspielen im Debuglauf dienen **Umschalt + Num 2** und **Umschalt + Num 3**.
 
+**Num /** legt aus dem Hauptmenü oder der Ranch drei zufällige, geschlüpfte Pfohlen im aktuellen Ranch-Spielstand ab und zeigt den Hof.
+
 ## Talentfortschritt sichern
 
 Pfert speichert Talentpunkte, gekaufte Ränge und angefangene Spielzeit automatisch in den Websitedaten. Im Talentbaum lädt **Sicherung herunterladen** den aktuellen Stand als JSON-Datei herunter. **Sicherung laden** stellt diesen Stand auch nach dem Löschen der Websitedaten oder in einem anderen Browser wieder her.

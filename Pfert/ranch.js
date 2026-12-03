@@ -129,6 +129,14 @@ const PfertRanch=(()=>{
  function rollEgg(rng=Math.random){
   return {tier:rollTier(rng()).id,palette:Math.floor(rng()*palettes.length),pattern:Math.floor(rng()*patterns.length)};
  }
+ function addDebugFoals(data){
+  if(data.eggs.length+data.foals.length+3>maxFoals||data.nextId+3>=Number.MAX_SAFE_INTEGER)return false;
+  for(let i=0;i<3;i++){
+   const appearance=rollEgg();
+   data.foals.push({id:data.nextId++,tier:appearance.tier,...traits(appearance),hatchedAt:data.active});
+  }
+  return true;
+ }
  function collect(data,item){
   const tier=tierOf(item.tier);
   if(!tier||!canStore(data))return null;
@@ -241,6 +249,6 @@ const PfertRanch=(()=>{
   return {fame,trained:trained.length,jobs,unlocked:fame>=100&&trained.length>=3&&jobs>=2};
  }
  return {key,tiers,palettes,patterns,maxEggs,flightGoal,pointGoal,hatchClicks,isReady,load,save,rollEgg,canStore,collect,advance,crackEgg,tierOf,traits,careers,careOf,levelOf,train,chooseCareer,learn,standing,ensureRanchId,maxSelectedFoals,selectedFoals,availableFoal,toggleFoal,
-  routes,previewMission,startMission,missionStatus,claimMission};
+  routes,previewMission,startMission,missionStatus,claimMission,addDebugFoals};
 })();
 if(typeof module!=='undefined')module.exports=PfertRanch;

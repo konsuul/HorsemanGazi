@@ -1631,6 +1631,21 @@ function finishUnranked(){
 bindHomeControls();
 window.addEventListener('keydown',e=>{
  if(e.altKey||e.ctrlKey||e.metaKey)return;
+ if(e.code==='NumpadDivide'&&(state==='menu'||state==='ranch')){
+  e.preventDefault();
+  if(e.repeat)return;
+  if(state==='menu')showRanch();
+  if(state!=='ranch')return;
+  loadRanch();
+  if(!ranchWritable){renderRanch('Speichern gerade nicht verfügbar.');return}
+  if(!PfertRanch.addDebugFoals(ranchData)){
+   renderRanch('Für drei weitere Pfohlen fehlt Platz im Ranch-Bestand.');
+   return;
+  }
+  const saved=saveRanch();
+  renderRanch(saved?'Debug: Drei Pfohlen hinzugefügt.':'Der aktuelle Speicherstand wurde neu geladen.');
+  return;
+ }
  const menuDirection=['ArrowDown','ArrowRight'].includes(e.code)?1:['ArrowUp','ArrowLeft'].includes(e.code)?-1:0;
  if(state==='ranch'||state==='stage3-entry'){
   if(e.code==='Escape'&&!e.repeat)backFromRanch();
