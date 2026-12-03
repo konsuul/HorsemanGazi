@@ -44,7 +44,27 @@ Stage 1 bleibt als manueller Pfert-Run spielbar. Stage 2 baut darauf auf: **Eier
 ##### 2.3.1
 
 - [ ] **Expeditionen direkt am Pfohlen starten.** In der Tieransicht ein Ziel wählen, Reisezeit und erwartete Beute sehen und den Auftrag starten. Den Status und die Rückkehr am Hof ablesen und die Beute dort abholen. Die bisherigen Ausfahrten zu Weinberg und Dorfmarkt wurden in 1.1.25 entfernt.
-- [ ] **Pfohlen als Kampfunterstützung anheuern.** Am Hof ein verfügbares Pfohlen für den nächsten Abenteuerlauf auswählen. Rolle, Einsatzdauer, Auswirkungen auf die Balance und Überschneidung mit laufenden Expeditionen festlegen. Die Unterstützung im Flug sichtbar machen und ihre Wirkung im normalen Abenteuer prüfen.
+
+##### 2.3.2
+
+- [ ] **Pfohlen auf Abenteuer mitnehmen.** In der Pferteranch vor dem Start null bis drei geschlüpfte Pfohlen aus dem eigenen Bestand für den nächsten Run auswählen. Sie fliegen unzerstörbar mit, halten sich ungefähr in der Peripherie des Pferts auf und schießen selbstständig. Der Standardschuss übernimmt die individuelle Farbe des Pfohlens und verursacht je Treffer als Startwert rund 10 % des aktuellen normalen Standardschusses des eigenen Pferts; kein Kopieren von Sonderangriff, kritischem Treffer, Zusatzprojektilen oder deren Auslöserketten. Ein mit dem Pfert aufgesammelter XP-Orb speist wie bisher die Run-EP. Beim Levelaufstieg stehen auch Pfohlen- und Synergiekarten zur Wahl; keine eigenen Orbs, keine Vermischung mit Ranch-Skills oder dauerhaften Talentpunkten. Einzelkarten sollen pro passendem Ziel etwa 15 % stärker sein als ihr direkt vergleichbarer Synergieeffekt. Pro ausgewähltem Pfohlen bekommen Gegner als Startwert 25 % mehr Leben und verschießen 10 % mehr Projektile. Parallel laufende Expeditionen und die Übertragung auf den Mehrspielermodus bleiben getrennt zu klären.
+
+###### 2.3.2.1
+
+- [ ] **Auswahl und Formationsflug ausarbeiten (Dot-Entwurf).** Die Auswahl am Hof gilt für den ganzen Run. Kein Aufladen, Schadennehmen, Sterben oder Abschirmen von Projektilen durch Pfohlen; keine eigene Spielersteuerung. Versetzte Positionen mit sanftem Aufholen, eigener Flugphase und maßvollem Nachlauf bilden eine lockere Gruppe statt starrer Satelliten. In Höhlen und Präzisionspassagen rückt die Formation zusammen und bleibt im sichtbaren freien Korridor; die Spieler-Kollision und die Routenwahl bleiben unverändert. Fellfarbe und geerbte Muster bleiben erkennbar. Kleine 16-Bit-Projektile mit klarer Form und farbigem Kern, ohne Texte auf dem Spielfeld; Warnsignale und Feindgeschosse haben visuell Vorrang. Auswahl und Karten bleiben über Richtung und Bestätigung bedienbar, ohne neue Tasten.
+
+###### 2.3.2.2
+
+- [ ] **Eigene Karten und Synergiekarten an die bestehenden Run-Level binden (Dot-Entwurf).** Pro Level weiterhin genau eine Karte aus bis zu drei wählen. Mit Begleitern kann neben mindestens einer gültigen Pfert-Karte ein gezielt benanntes Pfohlen oder eine klar ausgewiesene Synergie angeboten werden. Kein automatischer Bonus für alle Pfohlen und kein dauerhafter Karten- oder Talenttransfer. Vergleichsmaßstab: +20 % je betroffenem Ziel bei der Synergie entsprechen +23 % für eine vergleichbare Einzelkarte, nicht +35 %. Erste Kartenentwürfe:
+  - **Scharfe Kruste:** Ein ausgewähltes Pfohlen erhält +23 % Standardschaden. **Käse-Duett:** Pfert und ein ausgewähltes Pfohlen erhalten je +20 % Standardschaden; für das Pfohlen wird dieser Bonus nur einmal angewendet, nicht zusätzlich indirekt über die erhöhte Pfert-Referenz.
+  - **Feiner Fächer:** Bei ausgewählten Salven verschießt ein Pfohlen kurze, schwächere Seitenprojektile mit eigenem, begrenztem Schadensbudget. Nutzt das Prinzip von Streuflug, kopiert aber keine weiteren Schusskarten oder Auslöser.
+  - **Farbkette:** Ketteneffekt nach dem Prinzip der bestehenden Kettenkarte, einmal auf ein weiteres nahes Ziel und mit reduziertem Schaden. Kein Kettenstart durch Kettentreffer.
+  - **Kühlkette:** Ein ausgewähltes Pfohlen setzt kurze Frosttreffer. Gemeinsam mit einer bestehenden Feuerkarte des Pferts kann das eine Kombination für Thermischen Schock vorbereiten; die Karte des auslösenden Builds bleibt Voraussetzung. Gemeinsame Abklingzeit am Ziel, keine Reaktion auf einen eigenen Folgetreffer.
+  - **Rangordnung:** Künftige Effekte ohne direkt vergleichbaren Zahlenwert über Auslöseintervall, Schadensbudget oder Reichweite bewerten, statt zusätzliche Projektile pauschal aufzurunden. Alle Kartenwerte sind erste Entwürfe.
+
+###### 2.3.2.3
+
+- [ ] **Startbalance für 0 bis 3 Begleiter abnehmen (Dot-Entwurf).** Zuschläge additiv je Run auf die bestehende Schwierigkeit anwenden, nicht pro Gegnerwelle neu stapeln: 0 Pfohlen: normal; 1: 125 % Gegnerleben / 110 % Geschosse; 2: 150 % / 120 %; 3: 175 % / 130 %. Zusätzliche Geschosse über mehrere erlaubte Salven verteilen; Geschwindigkeit, Warnzeit, fest definierte Ausweichlücken und die bestehenden Geschossobergrenzen bleiben erhalten. Bei gleicher Schussrate und Trefferquote liefern drei unverstärkte Begleiter rechnerisch rund +30 % Standardschaden, aber die Gegner haben +75 % Leben. Das macht drei Begleiter bewusst nicht automatisch zur stärksten Wahl. Beim späteren Abgleich prüfen, ob passende Karten diesen Nachteil situativ ausgleichen, dabei Gefahren lesbar bleiben und null bis drei Begleiter sinnvolle Entscheidungen bleiben. Vor einer Verknüpfung mit Koop die Team- und Begleiter-Skalierung gemeinsam festlegen; nicht ungeprüft über bis zu zwölf Pfohlen aufmultiplizieren.
 
 ##### 2.4.1
 
@@ -58,7 +78,30 @@ Stage 1 bleibt als manueller Pfert-Run spielbar. Stage 2 baut darauf auf: **Eier
 
 - [ ] **Zusammenspiel und Ranch-Balance prüfen.** Sichtbarkeit und Erreichbarkeit des Funds innerhalb der ersten 15 Minuten sowie die erforderliche Zahl typischer Runs für 5.000.000 Brutpunkte prüfen. Der Fortschritt soll ohne seltenes Pflichtei funktionieren. Anschließend Berufswahl und den Weg zur Fame-Schwelle prüfen.
 
+### Multiplayer · Bosporus-Staffel
+
+#### 5.1
+
+- [ ] **Vier Personen gemeinsam über die bestehende Spielseite spielen lassen.** Mindestens vier Spieler auf getrennten Geräten sollen eine gemeinsame Online-Runde starten können. Jeder behält die eigenen persistenten Talentpunkte, gekauften Talente und den persönlichen Zeitrest wie im Solospiel. Builds sollen einander ergänzen, ohne Gegner oder Bossmuster belanglos zu machen. Solo und Offline-ZIP bleiben erhalten.
+
 ## Vorschläge vom Dot
+
+### Multiplayer · Umsetzungsvorschlag zur Bosporus-Staffel
+
+Der [ältere ChatGPT-Sites-Entwurf](MULTIPLAYER-ARCHITEKTUR.md) ist eine unbestätigte Variante und kein Implementierungsstand. Für GitHub Pages wird ein anderer Transport vorgeschlagen; Anbieter und Infrastruktur sind offen.
+
+##### 5.1.1
+
+- [ ] **Privaten Viererraum und gemeinsamen Spielkern vorbereiten.** GitHub Pages liefert weiterhin HTML, JavaScript und Grafiken aus. Separater Echtzeitdienst mit verschlüsselter WebSocket-Verbindung: Browser senden Eingaben, der Raumserver entscheidet über Treffer, Bewegung, Wellen, Beute und Belohnungen. Einen gemeinsamen, vom Canvas getrennten Simulationskern für Solo und Koop vorsehen. Private Lobby per Einladungslink, persönliche Platzberechtigung, Beitritt vor Start. Nach Verbindungsabbruch kann ein Spieler nur seinen eigenen Platz innerhalb einer kurzen Frist wieder aufnehmen; die Runde hängt nicht am Browser des Einladenden. Keine Kontopflicht, keine öffentlichen Ranglisten, kein Hostingentscheid.
+
+##### 5.1.2
+
+- [ ] **Persönliche Talente, Zeitreste und Gutschriften trennen.** Auf derselben Spieladresse und im selben Browserprofil nutzen Solo und Koop denselben eigenen Spielstand. Dieselbe Regel wie solo: ein Punkt je 600 Sekunden eigener aktiver Flugzeit sowie ein Punkt pro Boss-Sieg für lebend Beteiligte, nicht nur für den letzten Treffer. Kein Fortschritt für Zuschauen, Pausen, Kartenwahl oder Abwesenheit. Persönliche Gutschrift und Vermerk über ihre Einlösung zusammen speichern; Wiederholung, Wiederverbindung und parallele Tabs dürfen keine doppelte Verbuchung oder gegenseitiges Überschreiben erlauben. Keine gemeinsame Punktebank und kein Export eines Mitspielerstands. Bestehende Sicherungen kompatibel halten; kein automatischer Abgleich mit Offline-ZIP oder anderen Browsern. Lokal editierbare Spielstände gelten nicht als Nachweis für eine manipulationssichere Rangliste.
+
+##### 5.1.3
+
+- [ ] **Ersten spielbaren Abschnitt bis zum Großwesir ausarbeiten.** Ein Orb füllt den gemeinsamen Run-EP-Balken einmal; danach eigene Kartenwahl, Herzen und Waffen. Keine Kollision, kein Friendly Fire zwischen Pferts, keine Pflichtrollen oder zusätzlichen Eingaben. Pferts per Silhouette und Farbakzent erkennbar halten, ohne Namensschilder im Spielfeld. Frost und Feuer verschiedener Builds können einen begrenzten Thermischen Schock vorbereiten. Beim Großwesir hält ein Flächen-Build Eskorten unter Druck, während ein Präzisions-Build das gewählte Segment angreift. Gegnerdruck vor allem über erkennbare Angriffswinkel und Wellen, nicht bloß über Lebenspunkte; der Verlust eines Mitspielers senkt die Werte eines laufenden Bosses nicht. Vor weiterer Ausweitung nachweisen: Vier Geräte über getrennte Internetanschlüsse, gleicher Weltzustand, Rückkehr in den eigenen Platz, getrennte Gutschriften und lesbare Bossphasen bei frischen, gemischten und starken Builds. Danach erst restlichen Run und Begleiter-Integration planen, ohne Ranch-Beute zu duplizieren.
+
 
 ### Stage 1 · Entwurf zur Präzisionspassage
 
