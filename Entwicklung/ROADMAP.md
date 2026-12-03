@@ -88,7 +88,7 @@ Stage 1 bleibt als manueller Pfert-Run spielbar. Stage 2 baut darauf auf: **Eier
 
 ##### 2.6.1
 
-- [ ] **Zusammenspiel und Ranch-Balance prüfen.** Sichtbarkeit und Erreichbarkeit des Funds innerhalb der ersten 15 Minuten sowie die erforderliche Zahl typischer Runs für 5.000.000 Brutpunkte prüfen. Der Fortschritt soll ohne seltenes Pflichtei funktionieren. Anschließend Berufswahl und den Weg zur Fame-Schwelle prüfen.
+- [ ] **Zusammenspiel und Ranch-Balance prüfen.** Sichtbarkeit und Erreichbarkeit des Funds innerhalb der ersten 15 Minuten sowie die erforderliche Zahl typischer Runs für 5.000.000 Brutpunkte prüfen. Der Fortschritt soll ohne seltenes Pflichtei funktionieren. Die vier Langlaufprofile in 1.5.0 erzielen rund 1,55 bis 2,31 Millionen Gesamtpunkte. Damit verteilen sich die Brutpunkte bei diesem Spielprofil über mehrere Läufe. Der Bedarf ab tatsächlichem Fund, die Berufswahl und der Weg zur Fame-Schwelle bleiben im Browser zu prüfen.
 
 ## Vorschläge vom Dot
 
@@ -132,7 +132,7 @@ Stage 1 bleibt als manueller Pfert-Run spielbar. Stage 2 baut darauf auf: **Eier
 
 ##### 3.6.1
 
-- [ ] **Schadens- und HP-Kurve für 30–40 Minuten verfeinern (Konsuul).** Hauptspielzeit erhöht den Grundschaden, das Leben regulärer Gegner und die Segmentleben über eigene Kurven. Die Ausrüstung und Run-Karten bleiben wirksam. Die Arcade-Wertung liegt nach dem Pascha. Die Zugabe führt über vier weitere Bosse zur Gezeitenwerft bei 31:00 Hauptspielzeit. Dort sind Wertung und Weiterspielen möglich. Die Balancemessung erfasst die Dauer einschließlich Präzisionsflügen und optionalen Abstechern. Die offenen Prüfpunkte bleiben bis zur Browser- und GitHub-Abnahme sichtbar. [Spielarchitektur](ARCHITEKTUR.md#reproduzierbare-balancemessung)
+- [ ] **Schadens- und HP-Kurve für 30–40 Minuten verfeinern (Konsuul).** Hauptspielzeit erhöht den Grundschaden, das Leben regulärer Gegner und die Segmentleben über eigene Kurven. Die Ausrüstung und Run-Karten bleiben wirksam. Die Arcade-Wertung liegt nach dem Pascha. Die Zugabe führt über vier weitere Bosse zur Gezeitenwerft bei 31:00 Hauptspielzeit. Dort sind Wertung und Weiterspielen möglich. Vier lokale Simulationen dauerten einschließlich Präzisionsflügen und Ruhrpott-Abstechern 34:16 bis 39:44. Drei besiegten die Gezeitenwerft. Browser- und GitHub-Abnahme ausstehend. [Messwerte und Aufbau](ARCHITEKTUR.md#reproduzierbare-balancemessung)
 
 ##### 3.6.2
 

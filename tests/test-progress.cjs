@@ -24,9 +24,22 @@ function finishTransition(){assert.equal(a.get().state,'transition');const befor
 for(let i=0;i<10;i++){reset();a.enemy(i);let e=a.get().enemies[0];e.x=500;e.y=270;e.hp=1;e.elite=false;a.get().bullets.push(bullet(500,270));a.update(.01);assert.equal(a.get().orbs.length,1);assert.equal(a.get().orbs[0].value,[1,1,1,2,2,2,6,6,6,8][i]);}
 reset();a.enemy(9);let elite=a.get().enemies[0];elite.x=500;elite.y=270;elite.hp=1;elite.elite=true;a.get().bullets.push(bullet(500,270));a.update(.01);assert.equal(a.get().orbs[0].value,16);
 reset();a.startBoss();defeatBoss();assert.equal(a.get().orbs.filter(o=>o.value===20).length,1);
-reset();a.setRunTime(1000);a.update(.01);assert.equal(a.get().state,'playing','keine zeitgesteuerte Karte');a.get().orbs.push({x:135,y:270,w:16,h:16,value:32,age:0});a.update(.01);assert.equal(a.get().state,'upgrade');a.chooseCard(0);assert.equal(a.get().level,2);assert.equal(a.get().xp,50);assert.equal(a.get().xpNeeded,15);assert.equal(a.get().state,'upgrade');a.chooseCard(0);assert.equal(a.get().level,3);assert.equal(a.get().xp,35);assert.equal(a.get().xpNeeded,23);assert.equal(a.get().state,'upgrade');a.chooseCard(0);assert.equal(a.get().level,4);assert.equal(a.get().xp,12);assert.equal(a.get().xpNeeded,35);assert.equal(a.get().state,'playing');
+reset();a.setRunTime(1000);a.update(.01);assert.equal(a.get().state,'playing','keine zeitgesteuerte Karte');
+a.get().orbs.push({x:135,y:270,w:16,h:16,value:32,age:0});a.update(.01);
+for(const [level,rest,need] of [[2,50,14],[3,36,20],[4,16,28]]){
+ assert.equal(a.get().state,'upgrade');a.chooseCard(0);
+ assert.equal(a.get().level,level);assert.equal(a.get().xp,rest);assert.equal(a.get().xpNeeded,need);
+}
+assert.equal(a.get().state,'playing');
 console.log('OK: Orbs und Stufenfortschritt.');
-reset();let previousNeed=10;for(let i=0;i<100;i++){a.setXp(a.get().xpNeeded);a.update(.01);assert.equal(a.get().state,'upgrade');a.chooseCard(0);const current=a.get().xpNeeded;assert.ok(Number.isFinite(current)&&current>=previousNeed&&current<=1500);if(a.get().level===10)assert.equal(current,Math.ceil(previousNeed*1.12));previousNeed=current}assert.equal(a.get().xpNeeded,1500,'Endlosfortschritt bleibt begrenzt');
+reset();let previousNeed=10;
+for(let i=0;i<50;i++){
+ a.setXp(a.get().xpNeeded);a.update(.01);assert.equal(a.get().state,'upgrade');a.chooseCard(0);
+ const current=a.get().xpNeeded;
+ assert.equal(current,Math.min(820,Math.ceil(previousNeed*(a.get().level<9?1.38:1.19))));
+ previousNeed=current;
+}
+assert.equal(a.get().xpNeeded,820,'Endlosfortschritt bleibt begrenzt');
 
 // Orb-Bewegung und Notfallknopf.
 reset();a.enemy(0);let walker=a.get().enemies[0];walker.x=500;walker.y=270;walker.speed=80;walker.hp=1;a.get().bullets.push(bullet(500,270));a.update(.01);let moving=a.get().orbs[0];assert.equal(moving.speed,40);let start=moving.x;a.update(.1);assert.ok(Math.abs(moving.x-(start-4))<1e-8);

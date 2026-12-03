@@ -610,6 +610,27 @@ button:focus-visible { outline: 2px solid #abf4f3; outline-offset: 3px; }
  --card-edge: #d5a8ea;
  --card-fill: #604371;
 }
+.upgrade-overlay .upgrade-card.foal-only {
+ --card-edge: var(--foal-color);
+ --card-fill: #273f46;
+ scale: .88;
+}
+.upgrade-overlay .upgrade-card.foal-duo .card-icon,
+.upgrade-overlay .upgrade-card.foal-only .card-icon { color: var(--foal-light); }
+.upgrade-overlay .foal-duo .card-rank,
+.upgrade-overlay .foal-only .card-rank {
+ display: flex;
+ align-items: center;
+ justify-content: center;
+ gap: .45em;
+ color: var(--foal-light);
+}
+.foal-traits { font: 400 clamp(8px, .75vw, 11px)/1.35 monospace; color: #d6dfdb; }
+.foal-symbol { display: inline-block; flex: none; width: .9em; height: .9em; background: var(--foal-color); }
+.foal-symbol.pearl { border-radius: 50%; }
+.foal-symbol.bolt { width: 1.25em; height: .62em; }
+.foal-symbol.diamond { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.foal-symbol.cross { clip-path: polygon(33% 0, 67% 0, 67% 33%, 100% 33%, 100% 67%, 67% 67%, 67% 100%, 33% 100%, 33% 67%, 0 67%, 0 33%, 33% 33%); }
 .upgrade-overlay .upgrade-card:hover,
 .upgrade-overlay .upgrade-card.selected { --card-edge: #ffdfa7; }
 .upgrade-overlay .card-number { color: var(--card-edge); }

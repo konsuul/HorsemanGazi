@@ -10,7 +10,7 @@ const sandbox={navigator:{getGamepads:()=>gamepad?[gamepad]:[]},console,Math,Set
 vm.createContext(sandbox);vm.runInContext(fs.readFileSync(__dirname+'/../Pfert/art.js','utf8'),sandbox);
 const source=fs.readFileSync(__dirname+'/../Pfert/game.js','utf8').replace('})();',
  'globalThis.testApi={reset,update,render,renderTransition,pollGamepad,offerCards,enemy,enemyAttack,startBoss,partHit,activateRage,hurt,keys,chooseCard,cardDefs,fireCharge,get:()=>({selectedCard,lastRare,t,runTime,level,xp,xpNeeded,orbs,choices,upgrades,hearts,score,player,enemies,bullets,beams,shots,pickups,boss,nextBoss,bossCount,state,transition,levelIndex,secret,secretTime,golden,goldenAppeared,secondAppeared,secretType,particles,deaths,arcs,flashes,threat}),setXp:v=>xp=v,setTime:v=>t=v,setFirstSeen:v=>goldenAppeared=v,setRunTime:v=>runTime=v,setNextBoss:v=>nextBoss=v,setSecretTime:v=>secretTime=v,setSpawn:v=>spawn=v,setDrop:v=>drop=v};})();');
-vm.runInContext(source.replace('globalThis.testApi={','globalThis.testApi={inPrecisionFlight,applyAilment,goToStartMenu,shouldSpawnPickup,damagePart,art:PfertArt,startDebugRun,modifyDirectHit,updateFieldPowerupSpawns,getElementalBursts:()=>elementalBursts,'),sandbox);const a=sandbox.testApi;
+vm.runInContext(source.replace('globalThis.testApi={','globalThis.testApi={inPrecisionFlight,precisionPoints,precisionSpeed,getPrecision:()=>precisionFlight,applyAilment,goToStartMenu,shouldSpawnPickup,damagePart,art:PfertArt,startDebugRun,modifyDirectHit,updateFieldPowerupSpawns,getElementalBursts:()=>elementalBursts,'),sandbox);const a=sandbox.testApi;
 for(let i=0;i<17;i++){const count=Array.from({length:100},(_,n)=>a.shouldSpawnPickup(i,(n+.5)/100)).filter(Boolean).length;assert.equal(count,i===5||i===16?100:12,'Dropchance Flasche '+i)}
 function reset(){a.reset();a.setSpawn(999);a.setDrop(999);a.get().player.autoCooldown=Infinity}
 function debugReset(){a.startDebugRun();a.setSpawn(999);a.setDrop(999);a.get().player.autoCooldown=Infinity}
@@ -34,6 +34,50 @@ function bullet(x,y){return {x,y,vx:0,vy:0,w:10,h:10,pierce:false,damage:1,hit:n
  assert.ok(a.get().t>time&&a.get().runTime>run,'Hauptuhren laufen nach dem Präzisionsflug weiter');
  a.goToStartMenu();
 }
+// A clean route restores one heart. Wall contact disqualifies a later passage.
+{
+ reset();
+ a.hurt('contact');
+ a.setTime(93.99);
+ a.update(.02);a.update(.01);
+ const first=a.getPrecision(),firstStart=a.get().t,pilot=a.get().player;
+ const center=()=>{
+  const flight=a.getPrecision();
+  const points=a.precisionPoints(flight.profile,(flight.elapsed+.05)*a.precisionSpeed,pilot.x-28,pilot.x+28);
+  pilot.y=(Math.max(...points.map(point=>point.top))+Math.min(...points.map(point=>point.bottom)))/2;
+ };
+ for(let frame=0;frame<601&&a.inPrecisionFlight();frame++){center();a.update(.05)}
+ assert.equal(a.inPrecisionFlight(),false);
+ assert.equal(a.get().hearts,5);
+ pilot.inv=0;a.hurt('contact');
+ a.setTime(firstStart+179.99);a.update(.02);a.update(.01);
+ assert.notEqual(a.getPrecision().scene,first.scene,'nächster Kurs wiederholt sich nach rund drei Hauptspielminuten');
+ for(let frame=0;frame<100;frame++)a.update(.05);
+ pilot.y=40;pilot.inv=0;a.update(.05);
+ const hearts=a.get().hearts;
+ for(let frame=0;frame<601&&a.inPrecisionFlight();frame++){center();a.update(.05)}
+ assert.equal(a.inPrecisionFlight(),false);
+ assert.equal(hearts,3);
+ assert.equal(a.get().hearts,hearts,'eine Berührung verhindert das Bonus-Herz');
+}
+{
+ reset();
+ const pilot=a.get().player;
+ for(let i=0;i<3;i++){pilot.inv=0;a.hurt('contact')}
+ assert.equal(a.get().hearts,2);
+ a.update(.02);
+ let must=a.get().pickups.find(item=>item.i===5);
+ assert.ok(must&&must.x>pilot.x,'erreichbarer Most bei zwei Herzen');
+ Object.assign(must,{x:pilot.x,y:pilot.y});
+ a.update(.02);assert.equal(a.get().hearts,3);
+ pilot.inv=0;a.hurt('contact');
+ a.update(.02);
+ assert.ok(!a.get().pickups.some(item=>item.i===5),'Most hat 75 Sekunden Abklingzeit');
+ a.startBoss();
+ must=a.get().pickups.find(item=>item.i===5);
+ assert.ok(must&&must.x-pilot.x<=96,'Most am Hauptboss ist kurz nach dem Einflug erreichbar');
+ a.goToStartMenu();
+}
 // Numpad 0 is a menu-only toggle, ignores repeats and protects every damage source.
 {
  const toggle=(repeat=false)=>events.keydown({code:'Numpad0',repeat,preventDefault:noop});
@@ -47,6 +91,18 @@ function bullet(x,y){return {x,y,vx:0,vy:0,w:10,h:10,pierce:false,damage:1,hit:n
  a.goToStartMenu();toggle();reset();
  assert.equal(a.get().player.immortal,false);
  a.hurt('contact');assert.equal(a.get().hearts,4,'Nach Abschalten wieder normaler Schaden');
+}
+{
+ reset();
+ const {player,shots}=a.get();
+ player.podCooldown=20;
+ const needle={x:player.x+23,y:player.y,w:10,h:10,vx:0,vy:0,life:1,kind:'needle'};
+ shots.push(needle);
+ a.update(.01);
+ assert.equal(a.get().hearts,5,'die äußere Silhouette reicht nicht für einen Geschosstreffer');
+ needle.x=player.x+19;
+ a.update(.01);
+ assert.equal(a.get().hearts,4,'der Rumpf bleibt eine gültige Trefferfläche');
 }
 // Normal enemy timers run at 70%; special encounters retain their rate.
 for(const special of [null,'machine','formation','rareEnemy','rear','blocker']){
@@ -162,7 +218,7 @@ for(const type of [0,1]){
  a.get().player.inv=100;
  const waves=[[],[],[],[]],seen=new Set();
  // Precision flights pause the main clock; allow their real-time duration too.
- for(let frame=0;frame<2403&&a.get().t<300.1;frame++){
+ for(let frame=0;frame<2440&&a.get().t<300.05;frame++){
   a.update(.05);
   const current=a.get();
   for(const enemy of current.enemies){
@@ -174,11 +230,13 @@ for(const type of [0,1]){
  assert.ok(waves.slice(0,3).every(wave=>wave.length===6&&wave.every(type=>type===wave[0])));
  assert.deepEqual(waves.slice(0,3).map(wave=>wave[0]).sort(),[3,6,7]);
  assert.deepEqual(waves[3].sort(),[3,3,3,6,6,6,7,7,7]);
- assert.ok(a.get().t>=300.1,'Hauptspielzeit erreicht den Basarboss trotz Präzisionsflug');
+ assert.ok(a.get().t>=300&&a.get().boss,'Hauptspielzeit erreicht den Basarboss trotz Präzisionsflug');
  const encounter=a.get().boss;
  assert.equal(encounter.i,0);
  assert.equal(encounter.encounter.phase,1);
  assert.equal(a.get().nextBoss,600);
+ for(let frame=0;frame<20&&encounter.x>910;frame++)a.update(.05);
+ assert.ok(encounter.x<=910,'Großwesir ist für die Salvenprobe sichtbar eingeflogen');
  encounter.fire=0;
  a.update(.01);
  assert.ok(a.get().shots.length>0);
@@ -343,7 +401,7 @@ for(let i=0;i<5;i++){reset();for(let j=0;j<=i;j++)a.startBoss();a.get().boss.fir
 reset();a.get().orbs.push({x:300,y:400,w:16,h:16,value:3,age:0});a.setTime(419.99);a.setNextBoss(600);a.update(.02);assert.ok(a.get().golden);let q=a.get();q.golden.x=500;q.golden.y=270;q.bullets.push(bullet(500,270));press();a.update(.01);assert.equal(a.get().player.charging,false,'Ladeangriff abgebrochen');finishTransition();assert.equal(a.get().secret,true);assert.equal(a.get().orbs.length,1,'Orb bleibt beim Eintritt');const mainTime=a.get().t;a.update(.1);assert.equal(a.get().t,mainTime);a.render();a.setSecretTime(44.99);a.update(.02);assert.equal(a.get().boss.i,5);a.render();defeatBoss();finishTransition();assert.equal(a.get().secret,false);assert.ok(a.get().orbs.some(o=>o.value===3),'Orb bleibt bei Rückkehr');a.update(.01);assert.ok(a.get().t>mainTime);assert.equal(a.get().golden,null);
 reset();a.setTime(419.99);a.setNextBoss(600);a.update(.02);a.get().golden.x=-59;a.update(.05);a.update(.1);assert.equal(a.get().secret,false);assert.equal(a.get().golden,null);
 reset();a.setTime(419.99);a.startBoss();a.update(.02);assert.equal(a.get().golden,null);defeatBoss();a.update(.01);assert.ok(a.get().golden);
-reset();a.setXp(a.get().xpNeeded);a.update(.02);q=a.get();assert.equal(q.state,'upgrade');assert.equal(q.choices.length,3);assert.equal(new Set(q.choices.map(c=>c.id)).size,3);const frozen=q.t;a.update(2);assert.equal(a.get().t,frozen,'Auswahl pausiert Spiel');const selected=q.choices[0].id;a.chooseCard(0);assert.equal(a.get().upgrades[selected],1);assert.equal(a.get().xpNeeded,15);a.chooseCard(0);assert.equal(a.get().upgrades[selected],1,'kein doppelter Kauf');
+reset();a.setXp(a.get().xpNeeded);a.update(.02);q=a.get();assert.equal(q.state,'upgrade');assert.equal(q.choices.length,3);assert.equal(new Set(q.choices.map(c=>c.id)).size,3);const frozen=q.t;a.update(2);assert.equal(a.get().t,frozen,'Auswahl pausiert Spiel');const selected=q.choices[0].id;a.chooseCard(0);assert.equal(a.get().upgrades[selected],1);assert.equal(a.get().xpNeeded,14);a.chooseCard(0);assert.equal(a.get().upgrades[selected],1,'kein doppelter Kauf');
 a.setRunTime(120);a.setXp(a.get().xpNeeded);a.update(.02);assert.equal(a.get().state,'upgrade');events.keydown({code:'Digit2',repeat:false,preventDefault:noop});assert.equal(a.get().state,'playing');assert.equal(Object.values(a.get().upgrades).reduce((x,y)=>x+y,0),2);
 reset();a.get().upgrades.spread=1;shoot();assert.equal(a.get().bullets.length,3,'dauerhafte Flankenschüsse');reset();a.get().upgrades.damage=2;shoot();assert.ok(Math.abs(a.get().bullets[0].damage-.8625*1.24**2)<1e-9);reset();a.get().upgrades.charge=4;shoot(1.15);assert.ok(a.get().bullets[0].charged);assert.ok(a.get().bullets[0].w>32);
 reset();let p=a.get().player;a.get().shots.push({x:p.x+25,y:p.y,vx:0,vy:0,w:10,h:10,life:1});a.update(.01);assert.equal(a.get().shots.length,0);assert.equal(a.get().hearts,5);assert.ok(p.guardFlash>0,'Schutzimpuls wird kurz angezeigt');
@@ -645,7 +703,7 @@ reset();a.enemy(9);e=a.get().enemies[0];e.x=700;e.fire=0;a.update(.01);let lob=a
  const unit=a.enemy(0);
  const {threat}=a.get();
  assert.ok(threat>0);
- assert.equal(unit.max,Math.round(2*(1+threat*.9)*(unit.elite?1.4:1))*(unit.elite?1:.9)*4);
+ assert.equal(unit.max,Math.round(2*1.30*(unit.elite?1.4:1))*(unit.elite?1:.9)*4,'Hauptzeit bestimmt die HP am Gegnerstart');
 }
 // Minute 14 takes the distinct second route and preserves the main schedule.
 reset();a.setFirstSeen(true);a.setTime(839.99);a.setNextBoss(900);a.update(.02);q=a.get();assert.equal(q.golden.kind,2,'Grubenlampe bei Minute 14');q.golden.x=500;q.golden.y=270;q.bullets.push(bullet(500,270));a.update(.01);finishTransition();assert.equal(a.get().secretType,2);const returnTime=a.get().t;a.setSecretTime(59.99);a.update(.02);assert.equal(a.get().boss.i,6);a.render();defeatBoss();finishTransition();assert.equal(a.get().secret,false);assert.equal(a.get().nextBoss,900);assert.equal(a.get().t,returnTime);a.update(.01);assert.equal(a.get().golden,null,'zweiter Zugang erscheint nur einmal');

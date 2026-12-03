@@ -130,6 +130,30 @@ const PfertRanchArt=(()=>{
   else flightPixels(ctx,colors,pattern,frame);
   ctx.restore();
  }
+ const shotFrames=new Map();
+ const shotPixels={
+  pearl:['...###...','..#sss#..','.#sslls#.','.#sslls#.','.#sssss#.','..#sss#..','...###...'],
+  bolt:['.............','..#########..','##ssssssss##.','#ssslllllsss#','##ssssssss##.','..#########..','.............'],
+  diamond:['....##....','...#ss#...','..#slls#..','.#slllls#.','..#ssss#..','...#ss#...','....##....'],
+  cross:['...####...','...#ss#...','.###ss###.','#sssllsss#','#sssllsss#','.###ss###.','...#ss#...','...####...']
+ };
+ function drawFlightShot(ctx,shot){
+  const rows=shotPixels[shot.foalShot],{shell,light}=shot.colors;
+  const x=Math.round(shot.x-rows[0].length/2),y=Math.round(shot.y-rows.length/2);
+  const key=shot.foalShot+shell;
+  let sprite=shotFrames.get(key);
+  if(!sprite&&typeof document!=='undefined'&&typeof ctx.drawImage==='function'){
+   const canvas=document.createElement('canvas');
+   canvas.width=rows[0].length;canvas.height=rows.length;
+   const paint=canvas.getContext?.('2d');
+   if(paint?.fillRect){
+    pixels(paint,rows,0,0,{'#':ink,s:shell,l:light});
+    sprite=canvas;shotFrames.set(key,sprite);
+   }
+  }
+  if(sprite)ctx.drawImage(sprite,x,y);
+  else pixels(ctx,rows,x,y,{'#':ink,s:shell,l:light});
+ }
  function carrierGlow(ctx,enemy){
   const x=Math.round(enemy.x),y=Math.round(enemy.y);
   for(const [reach,color] of [[15,'#ffc56e42'],[10,'#ffd48266'],[5,'#ffecab99']]){
@@ -149,5 +173,5 @@ const PfertRanchArt=(()=>{
   ctx.fillRect(332,40,2,2);ctx.fillRect(334,42,2,2);
   ctx.fillRect(336,40,2,2);ctx.fillRect(338,38,2,2);
  }
- return {draw,drawFlight,carrierGlow,collectedBadge};
+ return {draw,drawFlight,drawFlightShot,carrierGlow,collectedBadge};
 })();

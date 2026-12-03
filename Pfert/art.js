@@ -1582,8 +1582,9 @@ const PfertArt = (() => {
   if(e.slowTime>0){ctx.save();ctx.strokeStyle='#8ce7ff';ctx.lineWidth=1;ctx.beginPath();ctx.arc(e.x,e.y,e.w*.48,.2,4.9);ctx.stroke();ctx.restore()}
   if(e.hp<e.max){ctx.fillStyle='#302c3a';ctx.fillRect(e.x-16,e.y-e.h/2-10,32,3);ctx.fillStyle='#f0bd7d';ctx.fillRect(e.x-16,e.y-e.h/2-10,32*Math.max(0,e.hp/e.max),2)}
  }
- function horse(ctx,p,time,limit){
-  g=ctx;const frame=Math.floor(time*9)%4;const blink=p.inv>0&&Math.floor(p.inv*12)%2;
+ function horse(ctx,p,time,limit,reducedMotion=false){
+  g=ctx;const frame=reducedMotion?0:Math.floor(time*9)%4;
+  const blink=!reducedMotion&&p.inv>0&&Math.floor(p.inv*12)%2;
   if(p.overdrive>0){
    glow(ctx,p.x,p.y,58,'#81eaff55');ctx.save();ctx.strokeStyle='#d6faff99';ctx.lineWidth=1.5;for(let i=0;i<2;i++){ctx.beginPath();ctx.ellipse(p.x,p.y,38+i*6,22+i*5,time*(i?2:-2),0,7);ctx.stroke()}ctx.restore();for(let i=0;i<6;i++){const angle=time*4+i*1.047;glint(p.x+Math.cos(angle)*42,p.y+Math.sin(angle)*31,'#d3f9ff')}
   }
@@ -1591,7 +1592,7 @@ const PfertArt = (() => {
    // Sparse, stepped flecks behind the silhouette use no particle slots.
    const wind=p.overdrive>0?'#b8f4ff':'#f6bd7d';
    ctx.save();
-   for(let i=0;i<6;i++){
+   for(let i=0;i<(reducedMotion?0:6);i++){
     const age=(time*2.2+i/6)%1;
     const x=p.x-27-age*40,y=p.y+7+((i*7)%17-8)*age;
     ctx.globalAlpha=(1-age)*.48;
@@ -1608,6 +1609,10 @@ const PfertArt = (() => {
     placeSprite(ctx,lightMask(mount,'#b5e9ff'),0,0,.67);
    }
    ctx.restore();
+  }
+  if(reducedMotion&&p.inv>0){
+   ctx.save();ctx.strokeStyle='#c8eeff';ctx.lineWidth=1.5;ctx.beginPath();
+   ctx.ellipse(p.x,p.y,31,26,0,0,Math.PI*2);ctx.stroke();ctx.restore();
   }
   if(p.guardFlash>0){ctx.save();ctx.globalAlpha=p.guardFlash/.16;ctx.strokeStyle='#bcefff';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(p.x,p.y,29,25,0,0,7);ctx.stroke();ctx.restore()}
 
@@ -2572,6 +2577,8 @@ const PfertArt = (() => {
    }
    const free=wine.free?' + 1 frei':'';
    label(ctx,'['+wine.control+'] SONDERANGRIFF · '+wine.paid+free,480,48,9,'#ebf6eb','center');
+  }else if(s.flightBonus){
+   label(ctx,'FLUGBONUS ×'+s.flightBonus,480,55,9,'#a8c9cd','center');
   }
   if(s.combo>2){
    const width=Math.round(111*s.comboRemaining);

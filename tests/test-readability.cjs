@@ -33,6 +33,23 @@ vm.runInContext(read('game.js').replace('})();',`globalThis.check={
 };})();`),sandbox);
 const a=sandbox.check;
 
+{
+ const pilot={x:170,y:260,effects:[],inv:1.75};
+ const regular=makeContext(),quiet=makeContext();
+ let regularSprites=0,quietSprites=0;
+ regular.drawImage=()=>regularSprites++;
+ quiet.drawImage=()=>quietSprites++;
+ a.art.horse(regular,pilot,0,1.5);
+ a.art.horse(quiet,pilot,0,1.5,true);
+ assert.equal(regularSprites,0,'der normale Trefferblitz behält seine Blinkphase');
+ assert.ok(quietSprites>0,'Pfert bleibt während derselben Blinkphase bei reduzierter Bewegung sichtbar');
+ assert.ok(quiet.calls.some(call=>call[0]==='stroke'&&call[1]==='#c8eeff'));
+ pilot.inv=0;
+ quiet.calls.length=0;
+ a.art.horse(quiet,pilot,0,1.5,true);
+ assert.ok(!quiet.calls.some(call=>call[0]==='stroke'&&call[1]==='#c8eeff'),'Kontur endet mit dem Schutz');
+}
+
 const pickupSprites=[];
 context.drawImage=(sprite)=>pickupSprites.push(sprite);
 for(const i of ['rockets','shield','sweeper']){
@@ -112,6 +129,9 @@ assert.equal(a.state().hearts,5);
 assert.equal(a.state().player.lastDamage,undefined);
 a.state().player.inv=0;
 a.update(.01);
+ assert.equal(a.state().hearts,5,'längerer Kontakt verbraucht den Weinschutz einmal');
+ enemy.x=200;a.update(.01);
+ enemy.x=135;a.update(.01);
 assert.equal(a.state().hearts,4);
 assert.equal(a.state().player.lastDamage.source,'contact');
 context.calls.length=0;a.render();

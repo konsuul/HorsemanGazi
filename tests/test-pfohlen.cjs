@@ -301,7 +301,7 @@ function gameWith(storage = memory()) {
    code = code.replace(/\}\)\(\);\s*$/, `
      globalThis.pfohlenTest={
       startRun,goToStartMenu,showRanch,update,enemy,spawnRareEnemy,startBoss,projectile,fireCharge,
-      offerCards,chooseCard,updatePfohlenMotion,updatePfohlenFire,resolvePfohlenProjectile,pfohlenCorridor,pfohlenStandardReference,
+      offerCards,chooseCard,updatePfohlenMotion,updatePfohlenFire,resolvePfohlenProjectile,pfohlenCorridor,pfohlenStandardReference,pfohlenPfertFactor,notePfohlenPfertHit,shotInterval,onHit,
       currentThreat:()=>encounterThreat(100,upgrades,false),
       caveSection,precisionEdges,
       setQuiet(){spawn=Infinity;drop=Infinity;nextBoss=Infinity;player.autoCooldown=Infinity;},
@@ -381,11 +381,11 @@ test('Spielstart: null bis drei gebuchte Pfohlen, feste Aufstellung und keine Be
  assert.equal(units(api).length, 2);
 });
 
-test('Basiswerte: Solo unverändert; 0–3 Pfohlen skalieren Gegner und erlaubte Feindprojektile', () => {
+test('0–3 Pfohlen skalieren Gegnerleben und geeignete Feindprojektile moderat', () => {
  const samples = [];
  for (let count = 0; count <= 3; count++) {
   const {api, combat} = seededGame(count);
-  assert.deepEqual(plain(combat.balance(count)), {health: 1 + .25 * count, projectiles: 1 + .10 * count});
+  assert.deepEqual(plain(combat.balance(count)), {health: 1 + .04 * count, projectiles: 1 + .03 * count});
   const enemy = api.enemy(0).hp, rare = api.spawnRareEnemy(270).hp;
   api.startBoss();
   const boss = api.get().boss.max;
@@ -401,24 +401,26 @@ test('Basiswerte: Solo unverändert; 0–3 Pfohlen skalieren Gegner und erlaubte
  assert.equal(samples[0].enemy, 7.2, 'Simit-Basis aus der bisherigen Welle');
  assert.equal(samples[0].rare, 16, 'seltener Gegner ohne Begleiter unverändert');
  for (const [count, sample] of samples.entries()) {
-  near(sample.enemy, samples[0].enemy * (1 + .25 * count), 1e-8, 'Gegnerleben');
-  near(sample.rare, samples[0].rare * (1 + .25 * count), 1e-8, 'seltener Gegner');
-  near(sample.boss, samples[0].boss * (1 + .25 * count), 2, 'Bossgesamtleben');
+  near(sample.enemy, samples[0].enemy * (1 + .04 * count), 1e-8, 'Gegnerleben');
+  near(sample.rare, samples[0].rare * (1 + .04 * count), 1e-8, 'seltener Gegner');
+  near(sample.boss, samples[0].boss * (1 + .04 * count), 1e-8, 'Bossgesamtleben');
   assert.equal(sample.parts.length, samples[0].parts.length, 'bestehende Phasenstruktur nicht entfernen');
-  near(sample.density, samples[0].density * (1 + .10 * count), 2, 'budgetierte Salven');
+  near(sample.density, samples[0].density * (1 + .03 * count), 2, 'budgetierte Salven');
  }
 });
 
 test('Katalog: 14 gültige Run-Karten, Zielrotation und keine Karte ohne Begleiter', () => {
  const C = require('../Pfert/pfohlen-combat.js');
- const ordinary = {compatible: true, hasElement: true, time: 160};
+ const ordinary = {hasElement: true, time: 160};
  assert.deepEqual(C.cards.map(card => card.id).sort(),
   ['cadence', 'chain', 'cover', 'crust', 'dodge', 'duet', 'ember', 'fan', 'frost', 'horseshoe', 'mark', 'pierce', 'siege', 'signal']);
- assert.equal(C.offer(C.create(), ordinary), null);
+ assert.deepEqual(C.offer(C.create(), ordinary), []);
  const run = C.create([{id: 1}, {id: 2}, {id: 3}, {id: 4}]);
  assert.equal(run.units.length, 3);
- const first = C.offer(run, ordinary), second = C.offer(run, ordinary), third = C.offer(run, ordinary);
- assert.deepEqual([first.foalId, second.foalId, third.foalId], [1, 2, 3]);
+ const [first] = C.offer(run, ordinary), [second] = C.offer(run, ordinary);
+ const [third, fourth] = C.offer(run, ordinary);
+ assert.deepEqual([first.foalId, second.foalId, third.foalId, fourth.foalId], [1, 2, 3, 1]);
+ assert.ok(second.duo && fourth.duo && !third.duo);
  assert.equal(first.id, 'crust', 'sofort brauchbare Grundkarte ohne vorausgesetzte Talente');
  assert.equal(C.choose(run, first), true);
  assert.equal(C.choose(run, first), false, 'kein doppelter Kartenrang');
@@ -429,16 +431,15 @@ test('Katalog: 14 gültige Run-Karten, Zielrotation und keine Karte ohne Begleit
  for (const card of C.cards) {
   const one = C.create([{id: 1}]);
   for (const other of C.cards) if (other !== card) assert.ok(C.choose(one, {...other, foalId: 1}));
-  const allowed = C.offer(one, ordinary);
+  const [allowed] = C.offer(one, ordinary);
   assert.equal(allowed.id, card.id, 'alle Karten haben einen gültigen Angebotspfad: ' + card.id);
   assert.ok(C.choose(one, allowed));
-  assert.equal(C.offer(one, ordinary), null, 'ausgeschöpftes Tier hat kein Kartenangebot');
+  assert.deepEqual(C.offer(one, ordinary), [], 'ausgeschöpftes Tier hat kein Kartenangebot');
  }
- for (const id of ['cadence', 'signal']) {
-  const one = C.create([{id: 1}]);
-  for (const card of C.cards) if (card.id !== id) C.choose(one, {...card, foalId: 1});
-  assert.equal(C.offer(one, {compatible: false, hasElement: false, time: 10}), null, 'spezifische Karte braucht passende Vorbedingung');
- }
+ const one = C.create([{id: 1}]);
+ for (const card of C.cards) if (card.id !== 'signal') C.choose(one, {...card, foalId: 1});
+ assert.deepEqual(C.offer(one, {hasElement: false, time: 160}), [], 'Signalduett verlangt einen verfügbaren Elementangriff');
+ assert.deepEqual(C.offer(one, {hasElement: true, time: 10}), [], 'seltene Duo-Karte bleibt früh gesperrt');
 });
 
 test('Käse-Duett: beide Trefferreihenfolgen, Ziel- und Besitzertrennung, Zeit und Abklingzeit', () => {
@@ -454,7 +455,7 @@ test('Käse-Duett: beide Trefferreihenfolgen, Ziel- und Besitzertrennung, Zeit u
   };
   const foal = time => {
    const amount = C.hitAmount(run, owner, bullet, target, time, false);
-   C.followups(run, owner, bullet, target, time, amount);
+   C.followups(run, owner, bullet, target, time);
    return amount;
   };
   assert.equal((first === 'Pfert' ? pfert : foal)(2), 1);
@@ -463,9 +464,9 @@ test('Käse-Duett: beide Trefferreihenfolgen, Ziel- und Besitzertrennung, Zeit u
   near(C.hitAmount(run, owner, bullet, target, 2.4, false), 1.2, 1e-8, 'nur Besitzer des Duetts verstärkt');
   assert.equal(C.hitAmount(run, other, bullet, target, 2.4, false), 1);
   assert.equal(C.pfertFactor(run, unrelated, 2.4), 1);
-  assert.equal(C.pfertFactor(run, target, 2.9), 1, 'Zeitfenster nicht dauerhaft');
-  pfert(3); foal(3.1);
-  assert.equal(C.pfertFactor(run, target, 3.2), 1, 'während Abklingzeit nicht erneut aktiv');
+  assert.equal(C.pfertFactor(run, target, 3.5), 1, 'Zeitfenster nicht dauerhaft');
+  pfert(4); foal(4.1);
+  assert.equal(C.pfertFactor(run, target, 4.2), 1, 'während Abklingzeit nicht erneut aktiv');
   foal(7); pfert(7.1);
   assert.equal(C.pfertFactor(run, target, 7.2), 1.2);
  }
@@ -476,16 +477,25 @@ test('Pfohlen-Reaktionen bleiben beim Besitzer; ein Folgegeschoss startet keine 
  const run = C.create([{id: 1}, {id: 2}]);
  const [owner, other] = run.units;
  for (const id of ['frost', 'ember', 'chain', 'mark', 'signal', 'cover']) assert.ok(C.choose(run, {id, foalId: owner.id}));
- const target = {}, anotherTarget = {};
+ const target = {hp: 100}, anotherTarget = {};
  const base = {damage: 1, foalKind: 'standard'};
- assert.deepEqual(C.followups(run, other, base, target, 4, 1), {}, 'keine Reaktion aus der Karte eines anderen Pfohlens');
- assert.deepEqual(C.followups(run, owner, {damage: 1, foalKind: 'side'}, target, 4, 1), {}, 'Seitenschüsse starten keine Folgeeffekte');
- C.pfertHit(run, target, 4, {main: true, standard: true, element: true});
- const hits = C.followups(run, owner, base, target, 4.1, 1);
- assert.ok(hits.slow && hits.ember && hits.chain && hits.pulse, 'erster erlaubter Treffer vereint eigene Reaktionen');
- assert.deepEqual(C.followups(run, owner, base, target, 4.2, 1), {}, 'Ziel-Cooldown schützt vor Stapeln');
- assert.equal(C.followups(run, owner, base, anotherTarget, 4.3, 1).cover, true, 'Deckung erfordert zwei unterschiedliche Ziele');
- assert.equal(C.followups(run, owner, base, {}, 4.4, 1).cover, undefined, 'Deckungs-Salve hat Abklingzeit');
+ assert.deepEqual(C.followups(run, other, base, target, 4), {}, 'keine Reaktion aus der Karte eines anderen Pfohlens');
+ assert.deepEqual(C.followups(run, owner, {damage: 1, foalKind: 'side'}, target, 4), {}, 'Seitenschüsse starten keine Folgeeffekte');
+ C.pfertHit(run, target, 4, {main: true, standard: true});
+ assert.equal(C.pfertFactor(run, target, 4, {standard: true, element: true}), 1);
+ assert.equal(C.hitAmount(run, other, base, target, 4.05, false), 1);
+ near(C.hitAmount(run, owner, base, target, 4.1, false), 1.90);
+ const hits = C.followups(run, owner, base, target, 4.1);
+ assert.ok(hits.slow && hits.ember && hits.chain, 'erster erlaubter Treffer vereint eigene Reaktionen');
+ assert.equal(C.hitAmount(run, owner, base, target, 4.2, false), 1, 'beide Verstärkungen sind verbraucht');
+ assert.deepEqual(C.followups(run, owner, base, target, 4.2), {}, 'Ziel-Cooldown schützt vor Stapeln');
+ assert.equal(C.followups(run, owner, base, anotherTarget, 4.3).cover, true, 'Deckung erfordert zwei unterschiedliche Ziele');
+ near(C.pfertFactor(run, target, 4.35), 1.20, 1e-8, 'Deckung verstärkt Pferts nächsten Standardschuss');
+ assert.equal(C.pfertFactor(run, target, 4.4), 1);
+ assert.equal(C.followups(run, owner, base, {}, 4.4).cover, undefined, 'Deckungs-Salve hat Abklingzeit');
+ assert.equal(C.hitAmount(run, owner, base, anotherTarget, 5, false), 1, 'Pfohlen legt das Signal');
+ assert.equal(C.pfertFactor(run, anotherTarget, 5.2, {standard: false, element: false}), 1);
+ near(C.pfertFactor(run, anotherTarget, 5.3, {standard: true, element: true}), 1.43, 1e-8, 'Pferts passender Gegentreffer verstärkt beide Links einmal');
 });
 
 test('Zusätzliche Projektile ändern keine gesperrte Spur und keinen Splitter', () => {
@@ -496,7 +506,7 @@ test('Zusätzliche Projektile ändern keine gesperrte Spur und keinen Splitter',
  }
  const shot = {x: 400, y: 210, vx: -110, vy: 12, life: 8, kind: 'needle'};
  const extras = drain(shot);
- assert.equal(extras.length, 30);
+ assert.equal(extras.length, 9);
  for (const copy of extras) {
   assert.equal(copy.pfohlenExtra, true);
   assert.equal(copy.vx, shot.vx);
@@ -603,7 +613,8 @@ test('Eigener farbiger Schuss: zehn Prozent, kein Kopieren von Pfert-Krit oder E
  assert.deepEqual(Array.from(fresh, shot => shot.colors.shell), R.palettes.slice(0, 3).map(p => p.shell));
  for (const shot of fresh) {
   assert.equal(shot.foalKind, 'standard');
-  near(shot.damage, clean * .1);
+  const unit = start.pfohlenRun.units.find(foal => foal.id === shot.foalId);
+  near(shot.damage / unit.shot.interval, clean * .1);
   assert.ok(!shot.metaCritical && !shot.elements && !shot.cardCopy);
  }
  const target = api.enemy(0);
@@ -611,7 +622,7 @@ test('Eigener farbiger Schuss: zehn Prozent, kein Kopieren von Pfert-Krit oder E
  Object.assign(target, {x: own.x, y: own.y});
  const hp = target.hp, elementalHitCounter = start.player.metaElementHits;
  api.resolvePfohlenProjectile(own);
- near(hp - target.hp, clean * .1);
+ near(hp - target.hp, own.damage);
  assert.equal(target.slowTime, 0);
  assert.equal(target.burnLife, 0);
  assert.equal(start.player.metaElementHits, elementalHitCounter, 'Ränge des Pferts werden nicht als Begleiter-Treffereffekt ausgelöst');
@@ -641,6 +652,81 @@ test('16-Bit-Flugzeichnung verwendet geerbte Muster, Farben und drei Posen ohne 
  assert.equal(new Set(flightPoses.map(JSON.stringify)).size, 3);
  assert.notDeepEqual(draw({...base, pattern: 1}, 0), flightPoses[0]);
  assert.ok(draw({...base, palette: 1}, 0).some(([color]) => color === R.palettes[1].shell));
+ const C = require('../Pfert/pfohlen-combat.js');
+ const projectilePixels = (pattern, palette) => {
+  const rows = [];
+  art.drawFlightShot({
+   fillRect(...rect) { rows.push([this.fillStyle, ...rect]); }
+  }, {x: 400, y: 200, foalShot: C.shotType(pattern).id, colors: R.palettes[palette]});
+  return rows;
+ };
+ const shapes = R.patterns.map((_, pattern) => projectilePixels(pattern, 0));
+ assert.equal(new Set(shapes.map(JSON.stringify)).size, 4, 'jede Form hat eine andere Pixelsilhouette');
+ assert.equal(new Set(R.patterns.map((_, pattern) => C.shotType(pattern).speed)).size, 4);
+ for (let palette = 0; palette < R.palettes.length; palette++) {
+  const colors = new Set(projectilePixels(2, palette).map(row => row[0]));
+  assert.ok(colors.has(R.palettes[palette].shell) && colors.has(R.palettes[palette].light));
+ }
+});
+
+test('Kartenauswahl zeigt kleinere Einzelkarten und die gemeinsame Synergie mit Pfert', () => {
+ const {api, overlay} = seededGame(3);
+ api.offerCards();
+ assert.match(overlay.innerHTML, /class="upgrade-card foal-only"/);
+ assert.match(overlay.innerHTML, /(?:Perlschuss|Präzisionsbolzen|Rautenspitze|Kreuzimpuls)/);
+ api.chooseCard(0);
+ api.offerCards();
+ assert.equal(api.get().choices.filter(card => card.foalId).length, 1, 'beim folgenden Angebot ist eine Duo-Karte möglich');
+ assert.match(overlay.innerHTML, /class="upgrade-card foal-duo"/);
+ assert.match(overlay.innerHTML, /Pfert \+ Pfohlen/);
+ api.chooseCard(0);
+ api.offerCards();
+ assert.equal(api.get().choices.filter(card => !card.foalId).length, 1, 'auch bei zwei Begleiterkarten bleibt eine Pfert-Karte');
+ assert.equal(api.get().choices.filter(card => card.foalId).length, 2);
+ const css = src('style.css');
+ assert.match(css, /\.upgrade-card\.foal-only\s*\{[^}]*scale:\s*\.88/);
+ assert.doesNotMatch(css, /\.foal-duo\s*\{[^}]*scale\s*:/);
+});
+
+test('Käse-Duett und Wein-Taktflug erreichen Bosssegmente über den Haupttreffer', () => {
+ const {api, combat} = seededGame(1);
+ const {pfohlenRun, player} = api.get(), unit = pfohlenRun.units[0];
+ for (const id of ['duet', 'cadence']) combat.choose(pfohlenRun, {id, foalId: unit.id});
+ api.startBoss();
+ const {boss} = api.get(), segment = boss.parts[0];
+ const normal = {pfohlenMain: true, pfohlenStandard: true};
+ api.notePfohlenPfertHit(normal, segment, true);
+ api.resolvePfohlenProjectile({x: boss.x + segment.aim[0], y: boss.y + segment.aim[1], w: 8, h: 6,
+  damage: 1, life: 1, hit: new Set(), foalKind: 'standard', foalId: unit.id});
+ near(api.pfohlenPfertFactor(normal, segment), 1.2, 1e-8, 'Pfert kann das gemeinsame Trefferfenster am Boss nutzen');
+ assert.equal(api.pfohlenPfertFactor(normal, boss.parts[1]), 1);
+ player.effects[1] = 18;
+ const ordinary = api.shotInterval();
+ api.notePfohlenPfertHit({pfohlenMain: true, pfohlenManual: true}, segment, true);
+ near(ordinary / api.shotInterval(), 1.2, 1e-8, 'das laufende Wein-Autofeuer profitiert');
+});
+
+test('Thermischer Schock benötigt beim Zusammenspiel eine Pfert-Karte und ein Pfert-Element', () => {
+ const {api, combat} = seededGame(1);
+ const {pfohlenRun, upgrades} = api.get(), unit = pfohlenRun.units[0];
+ for (const id of ['frost', 'ember']) combat.choose(pfohlenRun, {id, foalId: unit.id});
+ const target = Object.assign(api.enemy(0), {x: 450, y: 250, hp: 100, max: 100});
+ api.resolvePfohlenProjectile({x: target.x, y: target.y, w: 8, h: 6, damage: 1, life: 1, hit: new Set(),
+  foalKind: 'standard', foalId: unit.id});
+ const hit = elements => api.onHit({damage: 1, elements}, target, target.x, target.y);
+ hit({fire: .3});
+ assert.equal(target.shatterCooldown, undefined, 'ohne Pfert-Karte kein Thermischer Schock');
+ target.burnLife = 0;
+ upgrades.shatter = 1;
+ hit({});
+ assert.equal(target.shatterCooldown, undefined, 'zwei Begleiterelemente genügen nicht');
+ hit({frost: .2});
+ assert.equal(target.shatterCooldown, .4, 'Pferts Frost kann Glutspur nutzen');
+ target.shatterCooldown = 0;
+ target.pfohlenEmberUntil = 0;
+ target.pfertFrostUntil = 0;
+ hit({fire: .3});
+ assert.equal(target.shatterCooldown, .4, 'Pferts Feuer kann Kühlkette nutzen');
 });
 
 test('Volles Vorratslager: bereitstehende Reisebeute weder vernichten noch doppelt buchen', () => {
@@ -801,8 +887,8 @@ test('Einzelkarte und Taktflug behalten feste Besitzer, Auslösefenster und Temp
  near(C.pfertTempo(run, 2.5), 1.2);
  near(C.tempo(owner, 2.5), 1.48, 1e-8, 'Ränge und Karten teilen sich den Deckel');
  assert.equal(C.tempo(other, 2.5), 1);
- C.pfertHit(run, target, 4, {main: true, manual: true});
- assert.equal(C.pfertTempo(run, 4.1), 1, 'kein erneuter Trigger in der Abklingzeit');
- C.pfertHit(run, target, 8, {main: true, manual: true});
- assert.equal(C.pfertTempo(run, 8.1), 1.2, 'nach der Abklingzeit ist eine weitere Kombination möglich');
+ C.pfertHit(run, target, 5, {main: true, manual: true});
+ assert.equal(C.pfertTempo(run, 5.1), 1, 'kein erneuter Trigger in der Abklingzeit');
+ C.pfertHit(run, target, 8.4, {main: true, manual: true});
+ assert.equal(C.pfertTempo(run, 8.5), 1.2, 'nach der Abklingzeit ist eine weitere Kombination möglich');
 });

@@ -135,10 +135,10 @@ assert.match(dom.overlay.innerHTML,/\+0 % Waffenschaden → \+2 % Waffenschaden/
 a.reset();
 for(const card of a.cardDefs.filter(card=>card.reload))a.get().upgrades[card.id]=card.max;
 a.setHearts(4.5);a.offerCards();
-assert.equal(a.get().choices[0].id,'healing');
+assert.ok(a.get().choices.some(card=>card.id==='healing'));
 assert.match(dom.overlay.innerHTML,/4,5 → 5 Herzen/);
 a.reset();a.setTime(121);a.get().upgrades.frost=1;a.get().upgrades.ember=1;a.offerCards();
-assert.equal(a.get().choices[0].id,'shatter');
+assert.ok(a.get().choices.some(card=>card.id==='shatter'));
 assert.match(dom.overlay.innerHTML,/Benötigt Kühlkette \+ Räucherkammer/);
 assert.match(dom.overlay.innerHTML,/0 % Trefferschaden als Explosion → 80 % Trefferschaden als Explosion/);
 assert.equal(a.cardEffect('damage',2),'+53,76 % Schaden');

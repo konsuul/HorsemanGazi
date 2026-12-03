@@ -1,6 +1,6 @@
 # Pfert – Spielarchitektur
 
-Stand der Einzelspieler-Implementierung in Version 1.1.26. Die Formeln beziehen sich auf Spielzeit in Sekunden, Positionen in Canvas-Pixeln und intern ungerundete Schadenswerte. Die [Spielanleitung](README.md) beschreibt die Bedienung. Anforderungen und offene Balancefragen stehen in der [Roadmap](ROADMAP.md).
+Stand der Einzelspieler-Implementierung in Version 1.5.0. Die Formeln beziehen sich auf Spielzeit in Sekunden, Positionen in Canvas-Pixeln und intern ungerundete Schadenswerte. Die [Spielanleitung](README.md) beschreibt die Bedienung. Anforderungen und offene Balancefragen stehen in der [Roadmap](ROADMAP.md).
 
 ## Einstiegspunkte
 
@@ -11,12 +11,13 @@ Stand der Einzelspieler-Implementierung in Version 1.1.26. Die Formeln beziehen 
 | [art.js](../Pfert/art.js) und [assets.js](../Pfert/assets.js) | Canvas-Zeichnung, Sprites und Fallbacks, Effektformen sowie Bosssegmente einschließlich Trefferpolygonen |
 | [sound.js](../Pfert/sound.js) | Synthetische Kampfsignale mit Stimmenlimit und Prioritäten, Musikplaylist und Lautstärke |
 | [meta.js](../Pfert/meta.js) und [meta-data.js](../Pfert/meta-data.js) | Talentgraph, Kauf, Verkauf, Speicherung, importierbare Sicherung sowie generierte Texte und Icons |
+| [pfohlen-combat.js](../Pfert/pfohlen-combat.js) und [ranch-art.js](../Pfert/ranch-art.js) | Solo-Begleiter, Schussprofile, Einzel- und Duokarten sowie geerbte Formen und Farben für Tier und Projektil |
 
-`index.html` lädt `sound → assets → art → meta → meta-data → ranch → ranch-art → ranch-yard → game`. Die Skripte laufen direkt im Browser. `Pfert/` ist der vollständige Spielordner für ZIP und GitHub Pages. [Deployment](DEPLOYMENT.md)
+`index.html` lädt `sound → assets → art → meta → meta-data → ranch → ranch-art → ranch-yard → pfohlen-combat → game`. Die Skripte laufen direkt im Browser. `Pfert/` ist der vollständige Spielordner für ZIP und GitHub Pages. [Deployment](DEPLOYMENT.md)
 
 ## Rundenablauf und Zeitsystem
 
-Die Rundenauswertung bietet vor den Laufdetails einen Hauptmenü-Button. Auch der Siegdialog nach dem Pascha bietet den direkten Rückweg per Button, Escape oder Controller-Start. Dabei wird die Abspann-Wertung vor dem Menüwechsel gespeichert. Escape, Enter auf diesem Button oder Start am Controller führen ebenfalls ins Hauptmenü und räumen den beendeten Spielzustand auf.
+Die Rundenauswertung bietet vor den Laufdetails einen Hauptmenü-Button. Die Siegdialoge nach Pascha und Gezeitenwerft bieten Wertung, Weiterspielen und den direkten Rückweg per Button, Escape oder Controller-Start. Beim Rückweg wird die jeweilige Wertung vor dem Menüwechsel gespeichert.
 
 - Vom Menü oder der Rundenauswertung führt die Basisskill-Auswahl über `reset` zu `startRun('regular', skill)`. Der Start setzt Karten, Ausrüstung, Projektile, Gegner, Begegnungszähler und beide Uhren zurück. Das Pfert startet mit fünf Herzen, Stufe 1 und 10 XP bis zur ersten Karte. Die letzte Skill-Auswahl bleibt innerhalb derselben Seiteninstanz vorausgewählt.
 - `frame` fragt den Controller ab, begrenzt den Simulationsschritt auf 0,05 s und ruft `update` über `requestAnimationFrame` auf. `updateGameplay` läuft in `playing`. Kartenauswahl (`upgrade`), Pause samt Ausrüstung (`paused`), Talentbaum und Rundenauswertung halten die Simulation an. Fokusverlust setzt Bewegungs- und Tastenzustand zurück und pausiert die laufende Runde. Der Controller muss nach blockierten Zustandswechseln erst losgelassen werden.
@@ -40,11 +41,27 @@ Bei 1:34 Hauptspielzeit wird im regulären Lauf der erste 30-sekündige Präzisi
 
 Die Hauptrunde hält währenddessen Uhren, Begegnungen, Funde und Kampf-Effekte an. Die aktive Ranch-Brutzeit läuft weiter. Die Basar-Höhlengabel, Boss- und Belohnungsabläufe folgen bei ihren bisherigen Hauptspielzeiten.
 
-Der Korridor bewegt sich mit 145 px/s. Seine Querschnitte bestimmen sowohl die gezeichnete Ober- und Unterkante als auch die Kollision über die ganze Breite von Pfert, inklusive der Profilknicke. Zwischen dem aufgeweiteten Ein- und Ausflug beträgt die lichte Höhe 140 px. Beide Richtungsachsen verwenden die normale Flugsteuerung. Bei Wandkontakt greift der übliche Trefferschutz. Pfert bleibt im freien Querschnitt und wird bei einem Treffer zur Mitte zurückgesetzt. Beim Rückwechsel schützt ein kurzes Trefferfenster von mindestens 0,8 s vor den wieder anlaufenden Gefahren.
+Der Korridor bewegt sich mit 145 px/s. Seine Querschnitte bestimmen sowohl die gezeichnete Ober- und Unterkante als auch die Kollision über die ganze Breite von Pfert, inklusive der Profilknicke. Zwischen dem aufgeweiteten Ein- und Ausflug beträgt die lichte Höhe 140 px. Beide Richtungsachsen verwenden die normale Flugsteuerung. Bei Wandkontakt greift der übliche Trefferschutz. Pfert bleibt im freien Querschnitt und wird bei einem Treffer zur Mitte zurückgesetzt. Eine Passage ohne Wandkontakt füllt ein Herz bis zum Herzmaximum auf. Beim Rückwechsel schützt ein kurzes Trefferfenster von mindestens 0,8 s vor den wieder anlaufenden Gefahren.
 
 ## Begegnungen und Schwierigkeitsanstieg
 
-Ab 1.1.17 werden sämtliche unten beschriebenen Gegner- und Boss-HP nach der bisherigen Rundung mit 2 multipliziert. Dies gilt auch für Eliten, Einführungswellen, Formationen, Maschinen, seltene Gegner, Blocker und Patrouillen. Rückwärtige Gegner haben 8 statt 4 HP. Aktuelle HP und Maximal-HP erhalten denselben Faktor. Die folgenden Tabellen und Beispielrechnungen zeigen die Ausgangswerte vor dieser Verdopplung.
+Der Hauptflug ist auf etwa 30–40 Minuten einschließlich der Zugabe ausgelegt. Der Pascha bei 15:00 Hauptspielzeit beendet den Arcade-Abschnitt. Vier weitere Hauptbosse bringen die Runde bis zur Gezeitenwerft bei 31:00 Hauptspielzeit. Präzisionsflüge und optionale Ruhrpott-Abstecher beanspruchen zusätzliche Flugzeit. Nach beiden Meilensteinen kann der Spieler werten oder weiterfliegen.
+
+### Zeitkurven für Schaden und Leben
+
+| Hauptspielminute | Grundschaden | Gegnerleben vor Rundung | Boss-Lebenstopf |
+| ---: | ---: | ---: | ---: |
+| 0 | ×1,00 | ×1,00 | ×1,00 |
+| 5 | ×1,42 | ×1,30 | ×1,10 |
+| 10 | ×2,10 | ×1,65 | ×1,23 |
+| 15 | ×3,10 | ×2,11 | ×1,40 |
+| 20 | ×3,85 | ×2,65 | ×1,90 |
+| 25 | ×4,70 | ×3,18 | ×2,36 |
+| 30 | ×5,60 | ×3,80 | ×2,92 |
+| 35 | ×6,60 | ×4,45 | ×3,55 |
+| 40 | ×7,50 | ×5,10 | ×4,20 |
+
+Die Faktoren bleiben die ersten 15 Sekunden bei ×1 und wachsen dann linear bis zur nächsten Stützstelle. Ab 40:00 bleiben sie auf dem letzten Tabellenwert. Die Hauptspieluhr hält im Ruhrpott und während der Präzisionsflüge an. Bei der Erzeugung eines Schusses greift der aktuelle Schadensfaktor, beim Spawn der aktuelle Lebensfaktor. Die Flugbonus-Anzeige verwendet den Zeitfaktor vor Karten, Talenten, Ausrüstung und Wein. Ein bereits lebender Gegner behält seine Maximal-HP.
 
 - Fünf Hauptgebiete wechseln alle 180 s Hauptspielzeit. Die Einführungswelle mischt bei jedem Run die Gegner samt Flugspuren innerhalb der Abschnitte 0–32 s, 32–54 s und 54–90 s. Der Basar von 4:00 bis 5:00 mischt die Reihenfolge der drei typreinen Wellen, ihre Spuren und die Einträge der Abschlusswelle. Der Gegner für das Schildmanöver behält seinen Spawnplatz. Die Rollenwelle ab 12:00 nach zwei gestarteten Hauptbossen wird pro Run mit gleicher Chance vertikal gespiegelt. Die Zeitpunkte und Gegnerzahlen dieser Wellen bleiben fest.
 - Außerhalb dieser Wellen zieht jeder reguläre Spawn gleichverteilt einen freigeschalteten Grundtyp und eine Einstiegsspur. Wiederholungen sind möglich. Im Hauptspiel kommt alle 32 s ein weiterer Grundtyp hinzu, bis alle zehn Typen verfügbar sind. Das Spawnbudget tickt mit `(25 + 125 × min(t / 1200, 1)) / 60` pro Sekunde. Nach dem ersten Großwesir-Sieg kommt der Faktor 0,85 hinzu. Ab 1:40 ist jeder siebte reguläre Spawnplatz im Hauptspiel für eine zufällig gewählte Maschine vorgesehen, sofern kein seltener Gegner fällig ist.
@@ -65,18 +82,18 @@ Ab 1.1.17 werden sämtliche unten beschriebenen Gegner- und Boss-HP nach der bis
 - Die Bedrohung bildet aktive Karten und Hauptspielzeit ab. `komfort` ist die Rangsumme aus Heilung, Flugtempo, Magnet und Schutzimpuls. `synergien` ist `0,30 × Splittergelage + 0,25 × Kettenreaktion + 0,30 × Thermischer Schock + 0,35 × Echokammer + 0,30 × Mondschmelze`.
 
 ```text
-Ziel = min(4,5, t / 440 + 0,055 × (alle Kartenränge − komfort)
-                     + 0,5 × synergien + (Wein aktiv ? 0,1 : 0))
+Druckbonus = min(0,65, 0,055 × (alle Kartenränge − komfort)
+                      + 0,5 × synergien + (Wein aktiv ? 0,1 : 0))
+Ziel = min(3,8, t / 520 + Druckbonus)
 threat += (Ziel − threat) × min(1, dt × 0,25)
 
-Standardgegner-HP = round(Typbasis × (1 + threat × 0,9) × (Elite ? 1,4 : 1))
-                  × (Elite ? 1 : 0,9)
+Standardgegner-HP = round(Typbasis × Gegner-Zeitfaktor × (Elite ? 1,4 : 1))
+                  × (Elite ? 1 : 0,9) × 2 × (Typindex 0 ? 2 : 1) × Begleiterfaktor
 Typbasis nach Index 0–9 = [2, 3, 4, 5, 4, 6, 6, 9, 9, 14]
-Zusatzfaktor ab 1.1.22 nach allen Rundungen = (Typindex 0 ? 2 : 1)
 Elite-Chance = t > 120 ? min(0,22, 0,06 + t / 4500) : 0
 ```
 
-Seltene Gegner haben `8 × (1 + threat × 0,9)` HP. Teppichblocker und Blockerpatrouillen nutzen denselben Bedrohungsfaktor auf ihre Basis-HP und runden anschließend auf die nächste ganze Zahl. Gegner mit festen HP aus Begegnungsskripten behalten ihre festen Werte. Der reguläre Feuerabstand sinkt mit dem Faktor `1 / (1 + threat × 0,16)` und bei Eliten zusätzlich mit `1 / 1,12`. Der Feuertimer normaler Gegner einschließlich Eliten und Einführungswellen läuft mit Faktor 0,7: dadurch entstehen langfristig 30 % weniger Projektile, bei unveränderten Salven. Das gilt bereits für den ersten Schuss; ein bisheriger Abstand von 2 s dauert nun rund 2,86 s. Die Zielposition wird weiterhin 0,55 s vor dem Schuss gespeichert. Formationen, Maschinen, rückwärtige Gegner, Blocker und seltene Gegner behalten ihre bisherigen Feuertimer. Die Feuerintervalle der Bosse gelten weiter.
+Seltene Gegner starten mit 16 HP vor Zeit- und Begleiterfaktor. Teppichblocker und Blockerpatrouillen runden ihre mit dem Zeitfaktor multiplizierten Basiswerte vor Verdopplung und Begleiterfaktor. Rückwärtige Gegner multiplizieren 8 HP mit dem Zeitfaktor und runden vor dem Begleiterfaktor. Der reguläre Feuerabstand sinkt mit dem Faktor `1 / (1 + threat × 0,16)` und bei Eliten zusätzlich mit `1 / 1,12`. Der Feuertimer normaler Gegner einschließlich Eliten und Einführungswellen läuft mit Faktor 0,7. Die Zielposition wird 0,55 s vor dem Schuss gespeichert. Formationen, Maschinen, rückwärtige Gegner, Blocker und seltene Gegner verwenden ihre eigenen Feuertimer. Beispiel bei 20:00 Hauptspielzeit und ohne Begleiter erhält ein nicht elitärer Gegner des Typs 3 nach Rundung 23,4 HP gegenüber 9 HP zu Beginn.
 
 [Wellen und Spawns](../Pfert/game.js#L1694) · [Standardgegner](../Pfert/game.js#L1779) · [Bedrohung](../Pfert/game.js#L2718)
 
@@ -86,36 +103,35 @@ Ein Gegner der letzten Basarwelle vor dem Großwesir kündigt den vorhandenen An
 
 ## Bosse und Segment-Lebenspunkte
 
-Hauptbosse sind erstmals ab 5:00 und danach im Raster von 300 s Hauptspielzeit fällig. `bossCount` zählt gestartete Hauptbosse. Ruhrpott-Bosse haben eine eigene Uhr und erhöhen diesen Zähler nicht. Die Sucuk und die Grubenlampe erscheinen einmal pro Runde ab Hauptspielminute 7 bzw. 14, sobald Platz zwischen Bosskämpfen ist. Ein erfolgreicher Abschuss öffnet das Portal, die Ziele können vorbeifliegen.
+Die ersten fünf Hauptbosse sind zwischen 5:00 und 25:00 in Abständen von 300 s Hauptspielzeit fällig. Observatorium und Werft folgen bei 29:00 und 31:00. Danach wiederholt sich die Reihenfolge alle fünf Hauptspielminuten pro Boss. `bossCount` zählt gestartete Hauptbosse. Ruhrpott-Bosse haben eine eigene Uhr und erhöhen diesen Zähler nicht. Die Sucuk und die Grubenlampe erscheinen einmal pro Runde ab Hauptspielminute 7 bzw. 14, sobald Platz zwischen Bosskämpfen ist. Ein erfolgreicher Abschuss öffnet das Portal, die Ziele können vorbeifliegen.
 
-| ID | Boss | Erste Begegnung laut Zeitplan | Segmentgewichte in Layout-Reihenfolge | Gesamt-HP bei `threat = 0` |
+| ID | Boss | Erste Begegnung laut Zeitplan | Segmentgewichte in Layout-Reihenfolge | Kalibrierung der Basis |
 | --- | --- | --- | --- | ---: |
-| 0 | Großwesir der Teppiche | 5:00 | 1 / 1,2 / 0,55 / 0,65 / 0,55 | 428,4 |
-| 1 | Sultan der Kaffeekessel | 10:00 | 1 / 1 / 2 / 1 | 556,8 |
-| 2 | Pascha der Sucuk | 15:00 | 1 / 1 | 1.620 |
-| 3 | Dschinn der Gewürzmühle | 20:00 | 1 / 1,5 / 1 | 1.822,8 |
-| 4 | Großmeister der Basarkarawane | 25:00 | 1 / 1 / 1 / 1 / 1 | 2.028 |
-| 7 | Prisma-Observatorium | 30:00 | 1 / 1 / 1 / 1 | 2.635,2 |
-| 8 | Gezeitenwerft | 35:00 | 1 / 1 / 1 / 1 | 2.836,8 |
-| 5 | Krasser Schalke-04-Fan | Ruhrpott 1 nach 45 s | 1 / 1 / 1 / 1,2 / 0,4 / 0,4 | 972 |
-| 6 | Hochofen-Horst | Ruhrpott 2 nach 60 s | 1 / 1 / 2 / 1 / 1 | 330 |
+| 0 | Großwesir der Teppiche | 5:00 | 1 / 1,2 / 0,55 / 0,65 / 0,55 | ×0,35 |
+| 1 | Sultan der Kaffeekessel | 10:00 | 1 / 1 / 2 / 1 | ×0,44 |
+| 2 | Pascha der Sucuk | 15:00 | 1 / 1 | ×0,52 |
+| 3 | Dschinn der Gewürzmühle | 20:00 | 1 / 1,5 / 1 | ×0,75 |
+| 4 | Großmeister der Basarkarawane | 25:00 | 1 / 1 / 1 / 1 / 1 | ×0,80 |
+| 7 | Prisma-Observatorium | 29:00 | 1 / 1 / 1 / 1 | ×1,00 |
+| 8 | Gezeitenwerft | 31:00 | 1 / 1 / 1 / 1 | ×1,00 |
+| 5 | Krasser Schalke-04-Fan | Ruhrpott 1 nach 45 s | 1 / 1 / 1 / 1,2 / 0,4 / 0,4 | Basis 104 |
+| 6 | Hochofen-Horst | Ruhrpott 2 nach 60 s | 1 / 1 / 2 / 1 / 1 | Basis 46,5 |
 
 ```text
 Zyklus = floor(bossCount / 7) vor dem Start
-Hauptboss-Rohwert = (90 + Zyklus × 30 + Boss-ID × 15) × (1 + threat × 0,3)
-Ruhrpott-Rohwert  = (Fan ? 120 : 155) × (1 + threat × 0,33)
-Kalibrierung     = { Großwesir: 0,35, Sultan: 0,39, Horst: 0,155 }, sonst 1
-HP-Topf          = Rohwert × 12,5 × 0,9 × Kalibrierung
+Erster Zyklus   = (90 + Boss-ID × 15) × Kalibrierung
+Spätere Zyklen  = 176 + 18 × Zyklus + 9 × Position im Zyklus (0–6)
+HP-Topf          = Bossbasis × Boss-Zeitfaktor × 12,5 × 0,9
 Segment-HP       = ceil(HP-Topf × Segmentgewicht / Summe der Gewichte)
-                   × 1,2 × (Fan ? 0,6 : 1)
+                   × 2 × 1,2 × (Fan ? 0,6 : 1) × Begleiterfaktor
 Boss-HP          = Summe aller Segment-HP
 ```
 
-Die Aufrundung erfolgt pro Segment vor den letzten Multiplikatoren. Beispiel Großwesir im ersten Zyklus bei `threat = 1`: Rohwert 117, HP-Topf 460,6875, Segmente 140,4 / 168 / 78 / 91,2 / 78, zusammen 555,6 HP. Der Wert `boss.max` wird beim Aufbau vom Rohwert zur Summe der Segment-Maxima. Änderungen an Segmentgewichten oder Segmentzahl beeinflussen auch die Rundung und damit die Summe.
+Die Aufrundung erfolgt pro Segment vor den letzten Multiplikatoren. Der Pascha hat bei 15:00 im ersten Zyklus solo zwei Segmente zu je 1.180,8 HP. Der Wert `boss.max` wird beim Aufbau vom Rohwert zur Summe der Segment-Maxima. Änderungen an Segmentgewichten oder Segmentzahl beeinflussen auch die Rundung und damit die Summe.
 
 `PfertArt.bossLayout` liefert lokale Polygone, Zielpunkte `aim`, Rollen und Gewichte. `setupSegments` ergänzt Kollisionsgrenzen und HP. `partHit` prüft Kanten und Innenraum gegen das Trefferrechteck, bei gedrehten Strahlen in dessen lokalem Koordinatensystem. Zerstörte Segmente können weder feuern noch Kontakt- oder Schusstreffer auslösen. Das letzte zerstörte Segment beendet den Kampf. Beim Start werden Flaschen zwischengespeichert und normale Gegner und Feindgeschosse entfernt. Nach dem Sieg kehren die Flaschen zurück, im Ruhrpott startet zusätzlich der Rückübergang.
 
-`bossAttackPatterns` und `bossSpecials` definieren die Reihenfolge der normalen Angriffe und zwei Spezialangriffe je Boss. `bossVolley` wechselt zwischen lebenden Segmenten und speichert die Spezialwellen beim Warnsignal. Der Feuerabstand ist `Phasenintervall / ((1 + threat × 0,12) × attackRate)`. Die normale Basis beträgt 2,5 s, beim Großmeister 1,8 s und beim Sultan gilt `attackRate = 1,5`. Der Basar-Großwesir, der Sultan, beide Ruhrpott-Bosse sowie Prisma-Observatorium und Gezeitenwerft wechseln bei höchstens halben Gesamt-HP in Phase 2. Die Folge aus Warnung (1,1 s), Positionswechsel (0,65 s) und profilspezifischem Angriffsfenster steht in `updateBossEncounter`.
+`bossAttackPatterns` und `bossSpecials` definieren die Reihenfolge der normalen Angriffe und zwei Spezialangriffe je Boss. `bossVolley` wechselt zwischen lebenden Segmenten und speichert die Spezialwellen beim Warnsignal. Der Feuerabstand ist `Phasenintervall / ((1 + threat × 0,12) × attackRate)`. Die normale Basis beträgt 2,5 s, beim Großmeister 1,8 s und beim Sultan gilt `attackRate = 1,5`. Der Basar-Großwesir, der Sultan, beide Ruhrpott-Bosse sowie Prisma-Observatorium und Gezeitenwerft wechseln bei höchstens halben Gesamt-HP in Phase 2. Ein bereits angekündigter Spezialangriff läuft vor dem Phasenwechsel aus. Die Folge aus Warnung (1,1 s), Positionswechsel (0,65 s) und profilspezifischem Angriffsfenster steht in `updateBossEncounter`.
 
 [Boss-Layout](../Pfert/art.js#L1330) · [Segment-HP und Kollision](../Pfert/game.js#L2293) · [Spawns und Phasen](../Pfert/game.js#L2396)
 
@@ -126,7 +142,7 @@ Die Aufrundung erfolgt pro Segment vor den letzten Multiplikatoren. Beispiel Gro
 **2. Schaden beim Abschuss.** `damage` legt für einen neu erzeugten Grundangriff den Schaden und den Krit-Wurf fest. Kopien und Folgeeffekte können den Wert der Vorlage übernehmen. Käsereifung und Feinschliff sind getrennte Faktoren. Ausrüstungsboni für den Angriffstyp werden bei Standard-, Wein- und Sonderangriffen am Ende von `fireCharge` additiv im Ausrüstungsfaktor zusammengezählt und einmal multipliziert.
 
 ```text
-Schaden = 0,8625 × Basis × S1-Faktor × 1,24^Käsereifung × (1 + 0,02 × Feinschliff)
+Schaden = 0,8625 × Flugbonus × Basis × S1-Faktor × 1,24^Käsereifung × (1 + 0,02 × Feinschliff)
           × Rauschfaktor × Niedrige-Herzen-Faktor × Q10-Rauschfaktor
           × (1 + Q1-Bonus + Vergeltungsbonus) × Wein-Talentfaktor × Krit-Faktor
 0,8625 = 1,5 × playerHitDamage (0,575)
@@ -139,7 +155,7 @@ S1 gibt ×1,06. Käserausch gibt aktiv ×1,35 vor weiteren Talenten, Q10 im Raus
 
 **3. Treffer auswerten.** Ein direkter Treffer startet mit dem gespeicherten Schaden des Angriffs. Bei Bossen erhalten geladene Projektile und Laser davor einen Faktor 0,35, mit Q8 zusätzlich ×1,075. `modifyDirectHit` berechnet direkte Zielboni, etwa Ersttreffer, hohe HP, Krit am Boss, Zielserie und vorhandene Elemente. Die Basarlaterne erhält für Treffer aus ihrer gepanzerten Vorderseite ×0,55. Beim Großwesir bekommt die Brustrüstung während Vorwarnung und Vorstoß ×0,65. `damageEnemy` und `damagePart` ergänzen bei weniger als 35 % Ziel-HP den Faktor `1 + 0,10 × Letzter Bissen`. Am Boss greift zusätzlich der gespeicherte Ausrüstungsfaktor `1 + bossDamage`. HP bleiben gebrochen. Der Kampf zeigt Trefferzustände und Balken über HUD und Effekte an.
 
-**Vergleichswerte ohne Talente oder Ausrüstung.** Ein unverstärkter Eisfächer-Schuss trifft für 0,8625 und liefert theoretisch rund 5,39 Schaden/s auf ein durchgehend getroffenes Ziel. Zwei Ränge Käsereifung ergeben 1,32618 pro Hauptschuss. Der Lichtlanzen-Impuls trifft vor Boni für 1,6836 pro erfasstem Ziel. Beim Balancing einer Waffe zählen zusätzlich Trefferfläche, Anzahl der Ziele, Zweiteffekte und nutzbare Zeit mit Wein.
+**Vergleichswerte zu Run-Beginn.** Ein unverstärkter Eisfächer-Schuss trifft für 0,8625 und liefert theoretisch rund 5,39 Schaden/s auf ein durchgehend getroffenes Ziel. Bei 20:00 sind es vor Karten, Talenten und Ausrüstung 3,320625 pro Schuss. Zwei Ränge Käsereifung ergeben bei Run-Beginn 1,32618 pro Hauptschuss. Der Lichtlanzen-Impuls trifft zu Beginn vor Boni für 1,6836 pro erfasstem Ziel. Beim Balancing einer Waffe zählen zusätzlich Trefferfläche, Anzahl der Ziele, Zweiteffekte und nutzbare Zeit mit Wein.
 
 [Grundschaden](../Pfert/game.js#L1211) · [Angriffsaufbau](../Pfert/game.js#L1549) · [Treffermodifikatoren](../Pfert/game.js#L2422)
 
@@ -166,11 +182,11 @@ Direkttreffer, Brennen, Splitter, Ketten und Flächenschaden haben eigene Pfade.
 
 ## Überleben, Beute und Karten
 
-- **Schutz.** Feindgeschosse werden zuerst vom aktiven Räumstrahl, dann vom temporären Schild, der Talentwache und der nachladenden Schutzkapsel abgefangen. Ein durchgekommener Treffer geht an `hurt`. Dort folgen Unverwundbarkeit, einmaliger Talentschutz, Rosé-Schutz und sonst ein Herzverlust. Gegner- und Bosskontakt rufen `hurt` direkt auf. Unverwundbarkeit nach einem Treffer dauert vor Boni 1,5 s. Alle 300 s aktiver Spielzeit füllt das Spiel ein Herz auf. Bei null Herzen beendet `end` die Runde, sofern kein Talent sie rettet.
+- **Schutz.** Feindgeschosse werden zuerst vom aktiven Räumstrahl, dann vom temporären Schild, der Talentwache und der nachladenden Schutzkapsel abgefangen. Verlauf und Trefferlupe verwenden für direkten Geschosstreffer und Gegnerkontakt ein Pfert-Rechteck von 32 × 21 px. Durchgehender Kontakt mit einem normalen Gegner zählt beim Eintritt in die Überlappung. Ein durchgekommener Treffer geht an `hurt`. Dort folgen Unverwundbarkeit, einmaliger Talentschutz, Rosé-Schutz und sonst ein Herzverlust. Unverwundbarkeit nach einem Treffer dauert vor Boni 1,5 s. Bei reduzierter Bewegung bleibt die Figur mit ruhiger Kontur sichtbar. Alle 300 s aktiver Spielzeit und nach einem regulären Hauptboss füllt das Spiel je ein Herz auf. Bei null Herzen beendet `end` die Runde, sofern kein Talent sie rettet.
 - **Käserausch und Flugmanöver.** `addRage` sammelt Käserausch aus Abschüssen, Blocks und Streifpunkten bis 100. `activateRage` leert den Vorrat, heilt vor Modifikatoren zwei Herzen, entfernt sichtbare Feindgeschosse und besiegt sichtbare Gegner einschließlich seltener Gegner und ihrer regulären Belohnungen. Bosssegmente bleiben im Kampf. Der Rausch dauert 12 s vor Boni und ergänzt das Dauerfeuer um Seitenangriffe. Drei unterschiedliche knappe Ausweichmanöver in 2,5 s gewähren Windschatten mit 125 Zusatzpunkten und bis zu 1,5 s Nachladeschub für jede gerade nachladende Patrone.
-- **Flaschen und Feld-Power-ups.** `updatePickupSpawns` behandelt Wein, Heilmost und Sonderwein. Von Sekunde 45 bis vor Sekunde 90 kann ein ersatzweiser Waffenwein in Pfert-Höhe erscheinen, wenn im Run bisher keiner aufgetaucht ist. `updateFieldPowerupSpawns` zählt 45–65 s spielbare Hauptzeit außerhalb von Bosskämpfen und zieht aus einer gemischten Dreierfolge. Das Raketenset hat fünf Ladungen. Suchraketen sind doppelt breit und hoch (Trefferrechteck 24 × 20 statt 12 × 10 px); kreisende und gestartete Raketen verwenden dieselbe doppelt große Canvas-Grafik mit Metallrumpf, Spitze, Heckflossen und beim Flug einer Triebwerksflamme. Bei Zielen bis 200 px liegen mindestens 0,6 s zwischen Starts. Der Schild absorbiert zwei Geschosse in acht Sekunden vor Boni. Der Räumstrahl hält vier Sekunden, prüft sein Ziel in 0,16-s-Ticks und entfernt Feindgeschosse auf der Strahllinie.
-- **XP und Stufen.** `death` erzeugt Gegner-Orbs mit Typbasis, Elite- und möglichen Talentfaktoren. Rote und goldene Orbs und Boss-Orbs verdoppeln bei `dropOrb` den übergebenen XP-Wert einmal. Beim Einsammeln ergibt sich `Orbwert × 1,875 × (1 + Talentbonus) × (1 + Ausrüstungsbonus)`. Der Ansaugradius startet bei 78 px. Bei Stufenaufstieg zieht `chooseCard` die Kosten ab und erhöht den Bedarf auf `min(1500, ceil(alte Kosten × (neue Stufe < 10 ? 1,5 : 1,12)))`. Rest-XP können sofort eine weitere Auswahl öffnen.
-- **Kartenauswahl.** `cardDefs` definiert Ränge und Voraussetzungen, `cardValues` die Rechenwerte. `offerCards` entfernt ausgeschöpfte und für den aktuellen Build unbrauchbare Karten und zieht bis zu drei verschiedene Angebote. Ein möglicher dritter Platz wird für eine passende Skill-Empfehlung genutzt, sofern noch keine enthalten ist. Seltene Synergien werden ab 120 s aktiver Spielzeit mit passenden Vorstufen berücksichtigt. Wiederholbare Karten füllen einen zu kleinen normalen Kartenpool. Die Karten gelten bis zum Ende dieser Runde.
+- **Flaschen und Feld-Power-ups.** `updatePickupSpawns` behandelt Wein, Heilmost und Sonderwein. Von Sekunde 45 bis vor Sekunde 90 kann ein ersatzweiser Waffenwein in Pfert-Höhe erscheinen, wenn im Run bisher keiner aufgetaucht ist. Bei höchstens zwei Herzen kann außerhalb von Bosskämpfen alle 75 s aktiver Spielzeit ein auffangbarer Most vor Pfert erscheinen, falls aktuell kein Most fliegt. Bei höchstens zwei Herzen erscheint außerdem ein Most beim Beginn eines regulären Hauptbosses. `updateFieldPowerupSpawns` zählt 45–65 s spielbare Hauptzeit außerhalb von Bosskämpfen und zieht aus einer gemischten Dreierfolge. Das Raketenset hat fünf Ladungen. Suchraketen sind doppelt breit und hoch (Trefferrechteck 24 × 20 statt 12 × 10 px). Bei Zielen bis 200 px liegen mindestens 0,6 s zwischen Starts. Der Schild absorbiert zwei Geschosse in acht Sekunden vor Boni. Der Räumstrahl hält vier Sekunden, prüft sein Ziel in 0,16-s-Ticks und entfernt Feindgeschosse auf der Strahllinie.
+- **XP und Stufen.** `death` erzeugt Gegner-Orbs mit Typbasis, Elite- und möglichen Talentfaktoren. Rote und goldene Orbs und Boss-Orbs verdoppeln bei `dropOrb` den übergebenen XP-Wert einmal. Beim Einsammeln ergibt sich `Orbwert × 1,875 × (1 + Talentbonus) × (1 + Ausrüstungsbonus)`. Der Ansaugradius startet bei 78 px. Bei Stufenaufstieg zieht `chooseCard` die Kosten ab und erhöht den Bedarf auf `min(820, ceil(alte Kosten × (neue Stufe < 9 ? 1,38 : 1,19)))`. Rest-XP können sofort eine weitere Auswahl öffnen.
+- **Kartenauswahl.** `cardDefs` definiert Ränge und Voraussetzungen, `cardValues` die Rechenwerte. `offerCards` filtert gültige Karten für den aktuellen Build und zieht bis zu drei Angebote. Bis Stufe 5 erscheint bei weniger als zwei Rängen aus Schaden, Mehrfachschuss und Zielsuche eine verfügbare Karte aus dieser Gruppe, sofern ein Platz zur Verfügung steht. Ab zwei fehlenden Herzen hat Heilung bei der Auswahl Vorrang. Seltene Synergien werden ab 120 s aktiver Spielzeit mit passenden Vorstufen berücksichtigt. Wiederholbare Karten füllen einen zu kleinen normalen Kartenpool. Die Karten gelten bis zum Ende dieser Runde.
 - **Patronen und Sternenpost.** Karten AK–AT legen je eine Patronenart frei. Das Nachladeintervall ist `Tabellenbasis / 2,60`, die Hälfte des bisherigen Intervalls `Tabellenbasis / 1,30`, und liegt bei rund 0,92 bis 2,46 s. Die Zündrakete lädt zum Beispiel in rund 1,77 s. `dischargeCartridge` feuert bei einem automatischen Basisskill-Angriff höchstens eine bereite Patrone ab; tatsächliche Starts bleiben damit an Basisskill-Angriffe gebunden. `cartridgeReady` hält absolute Zeitpunkte auf `runTime`. Sternenpost verlangt drei Siegel in Reihenfolge und gibt nach Abschluss zehn Orbs plus 30 % Itemchance, wenn ein Item verfügbar ist. Die nächste Gelegenheit ist frühestens 110 s Hauptspielzeit später.
 - **Ausrüstung.** `gearCatalog` definiert 50 Items für fünf Plätze. Boss-Siege, seltene Gegner und Sternenpost können gezielt Beute auslösen. `chooseGearDrop` würfelt unter den verfügbaren Seltenheiten und schließt bereits getragene, eingelagerte und offen liegende Items aus. `equipGear` summiert die Effekte der getragenen Items neu. Zwischen acht Reserveplätzen und fünf Ausrüstungsplätzen wird im Pausenmenü getauscht. Offene Beute läuft nach 20 s aktiver Spielzeit ab, die Beute eines Ruhrpott-Bosses wartet auf die Rückkehr ins Hauptspiel.
 
@@ -200,10 +216,11 @@ Auf dem Pixelhof begleitet eine Gedankenblase mit Schwert jedes Pfohlen, das fü
 
 ### Pfohlen als Solo-Begleiter
 
-- Der Hof speichert bis zu drei geschlüpfte Begleiter. Beim Start eines regulären Abenteuers übernimmt der Run diese Auswahl und deren Talentstände als Momentaufnahme. Ohne Begleiter bleiben die alte Gegnerkurve, Kartenauswahl und Spielsteuerung erhalten. Koop, Debug-Runden und Unsterblichkeit gehören nicht zu diesem Begleitermodus.
+- Der Hof speichert bis zu drei geschlüpfte Begleiter. Beim Start eines regulären Abenteuers übernimmt der Run diese Auswahl und deren Talentstände als Momentaufnahme.
 - Die Begleiter fliegen mit gedämpftem Nachlauf und eigenen Posen; an Höhlen und Präzisionskorridoren wird die sichtbare Formation am gemeinsamen Geländeprofil verengt. Sie besitzen keine Herz-, Kollisions- oder Schutzfunktion. Der Flug-Sprite verwendet die geerbte Palette und Fellzeichnung. Begleiterschüsse sind form- und farbcodiert; Feindgeschosse und ihre Warnzeichen bleiben unterscheidbar. Keine Namen oder Texte als Objektbeschriftung.
-- Ein Basisprojektil verursacht ein Zehntel der normalen Pfert-Haupttreffer-Referenz, ohne Zufallskrit, aktiven Wein-Sonderangriff, Käserausch oder bereits zielgebundene Duo-Effekte mitzuberechnen. Treffer, Karten und Effekte tragen die Pfohlen-ID. Sie durchlaufen keine Pfert-Trefferzähler oder ungeprüften Folgeeffekte. Die vorgesehenen Verknüpfungen, etwa Frost und Glut oder ein Duo-Trefferfenster, haben eigene Grenzen. Run-Karten liegen getrennt vom normalen Pfert-Kartenstand, damit ihre Ränge nicht zusätzlich die adaptive Bedrohung erhöhen. Je Level wird weiterhin nur eine Karte gewählt.
-- Gegnerleben startet pro ausgewähltem Begleiter mit additiv +25 %. Das zusätzliche Geschossbudget steigt je Begleiter additiv um 10 %; Zusatzgeschosse werden nur in geeignete Angriffe übernommen. Skriptgebundene Gefahren, sichere Spuren und die bestehende Geschossgrenze werden nicht aufgeweicht. Die effektiv ausgespielte Zahl hängt daher von Angriffsmischung und freier Kapazität ab.
+- Ein Basisprojektil verwendet ungefähr ein Zehntel der normalen Pfert-Haupttreffer-Referenz einschließlich Flugbonus. Der Formfaktor wirkt gleich auf Schussintervall und Einzelschaden. So unterscheiden sich Perlschuss, Präzisionsbolzen, Rautenspitze und Kreuzimpuls in Form, Tempo, Zielwinkel und Bahn bei ähnlichem Grundschaden pro Sekunde. Mit der Fellpalette bleiben Schüsse und Kartenakzent verbunden. Das Startintervall beträgt `0,22 / 1,5 s` vor Form- und Tempofaktoren.
+- Treffer, Karten und Effekte tragen die Pfohlen-ID. Eigene Auslöser und gemeinsame Fenster pro Ziel begrenzen die Verknüpfungen. Run-Karten liegen getrennt vom normalen Pfert-Kartenstand. Bei jeder dritten Auswahl können neben einer Pfert-Karte beide Begleiter-Kartenarten erscheinen. Die reine Pfohlen-Karte wird bei 88 % Größe gezeichnet. Duokarten führen beide Partner in voller Größe auf. Je Level wird eine Karte gewählt.
+- Pro Begleiter steigen Gegner- und Boss-Maximalleben additiv um 4 %. Ein gemeinsamer Geschosszähler sammelt je erzeugtem Feindgeschoss drei Hundertstel eines Zusatzgeschosses pro Begleiter. Eine geeignete Nadel kann bei vollem Guthaben eine versetzte Kopie erhalten. Vorgegebene Spuren und Boss-Sonderangriffe bleiben frei von Kopien. Die Angriffsobergrenzen betragen 216 Feindgeschosse, 360 Spielerprojektile insgesamt und darin höchstens 54 Pfohlen-Schüsse.
 - Der dauerhafte Kampfbaum hat je Pfohlen 20 Knoten mit jeweils fünf Rängen. Pfert- und Pfohlen-Käufe teilen das bestehende freie Talentguthaben, nicht die gekauften Ränge. Berufs- und Run-EP bleiben getrennt. Das [Pfohlen-Konzept](PFOHLEN-KONZEPT.md) legt Knoten, Karten und weiteren Balancebedarf dar.
 
 ## Darstellung, Audio und Debug
@@ -224,7 +241,7 @@ Auf dem Pixelhof begleitet eine Gedankenblase mit Schwert jedes Pfohlen, das fü
 - Die Polygone in `PfertArt.bossLayout` steuern Kollision, weißen Trefferblitz, Segment-HP und Zielpunkte. `partHit` prüft die Umrisskanten im Koordinatensystem des Schusses und erkennt vollständig eingeschlossene Schüsse. So bleibt der Innenraum des Kannenhenkels frei. Beim Schalke-Fan sind Kopf, beide Arme, Bauch und beide Beine einzeln treffbar.
 - Beim Großwesir entscheidet das erste gebrochene Arm- oder Rüstungssegment. Ein Arm halbiert die Grundgeschosse der Teppichwand (aufgerundet). Die Rüstung erhöht stattdessen den Schaden am Turbankern auf das 1,6-Fache. Rosé fängt regulär einen Treffer aus beliebiger Richtung ab. Horst signalisiert Mörser durch drei Hammerschläge und Sichel durch ein langes Zischen.
 - Nach Riesling erzeugen die nächsten drei Glutkern-Salven Brandsplitter. Nach Muskat folgt jeder der drei Lichtlanzen nach 0,16 s ein kurzer Mondstrahl. Wein wirkt direkt beim Einsammeln.
-- Seit 1.1.3 löst der Käsezettel für 120 s ohne getrunkenen Wein einmalig acht EP-Orbs aus. Sie fliegen 0,55 s um das Pfert und kehren zu ihm zurück. Ihr gemeinsamer Basiswert entspricht der EP-Schwelle der aktuellen Stufe. Beim ersten Boss-Sieg mit mindestens vier Herzen fällt das Geschirr des Wolkenbrechers mit +15 % Feuerrate und +12 % Bossschaden. Während des offenen Bossauftrags bleibt das Geschirr für die garantierte Belohnung reserviert. Der Fund bleibt bis zur Aufnahme liegen und nutzt beim Ruhrpott-Boss den regulären Rücktransport. Beide Belohnungen zählen ausschließlich für die laufende Runde und geben keine Ranglistenpunkte. Die zwei markierten Basarwachen vor ihrem Chef zu besiegen bringt zusätzlich 250 Punkte. Im Ruhrpott liefern zwei zusammenhängende Sekunden innerhalb von 78 px eines lebenden Kieltauchers ein Bauteil für 50 % mehr Schaden der nächsten tatsächlich abgefeuerten Patrone.
+- Seit 1.1.3 löst der Käsezettel für 120 s ohne getrunkenen Wein einmalig acht EP-Orbs aus. Sie fliegen 0,55 s um das Pfert und kehren zu ihm zurück. Ihr gemeinsamer Basiswert entspricht der EP-Schwelle der aktuellen Stufe. Beim ersten Boss-Sieg mit mindestens vier Herzen fällt das Geschirr des Wolkenbrechers mit +15 % Feuerrate und +12 % Bossschaden. Während des offenen Bossauftrags bleibt das Geschirr für die garantierte Belohnung reserviert. Der Fund bleibt bis zur Aufnahme liegen und nutzt beim Ruhrpott-Boss den regulären Rücktransport. Beide Belohnungen zählen ausschließlich für die laufende Runde und geben keine Ranglistenpunkte. Die zwei markierten Basarwachen vor ihrem Chef zu besiegen bringt 250 Punkte und ab 1.5.0 drei Standard-Orbs am Anführer. Beim Käserausch prüft das Spiel die gelösten Bänder vor dem Flächenabschuss. Im Ruhrpott liefern zwei zusammenhängende Sekunden innerhalb von 78 px eines lebenden Kieltauchers ein Bauteil für 50 % mehr Schaden der nächsten tatsächlich abgefeuerten Patrone.
 - In den letzten 0,24 s vor der angekündigten Spezialwelle merkt sich der Käserausch diese Welle. Beim Abschuss räumt er ihre neu erzeugten sichtbaren Geschosse ab. Bis zu vier davon geben je einen EP-Orb. Frühere, spätere und fremde Geschosse erzeugen keine Zusatz-EP.
 - Die Basargabel ab 4:04 nutzt die bestehende Spezialarena. Der obere Gang führt zum Most vor dem regulären Basar-Boss. Drei untere Siegel lösen zehn Orbs und den vorhandenen Ausrüstungsfund aus.
 - Der erste reguläre Pascha-Sieg friert die Runde zur Ergebniswahl ein. Abspann speichert den Arcade-Wert, Zugabe setzt die bestehende Runde fort. Zeit und Bossgutschriften laufen über denselben Talent-Checkpoint. Der zusätzliche Modus im lokalen Ergebnisdatensatz trennt die Ranglisten. Die Trefferlupe hält nur beim letzten Herzverlust das Bild, die Kollisionsmaße und gegebenenfalls die Geschossbewegung fest.
@@ -232,6 +249,26 @@ Auf dem Pixelhof begleitet eine Gedankenblase mit Schwert jedes Pfohlen, das fü
 ## Reproduzierbare Balancemessung
 
 `node tests/test-balance-profile.cjs --boss-json` startet Sultan bei 10:00 und Pascha bei 15:00 mit Bedrohung 2, fünf Herzen, demselben Basisskill und Seed 731 + Boss-ID. Der Test steuert auf Segmenthöhe, vermeidet erkennbare Gefahren und protokolliert die Dauer, verlorene Herzen und abgespielte Spezialmuster. „Frisch“ startet ohne Karten und Wein. „Typisch“ erhält Schadensrang 3, Mehrfachschuss, Zielsuche und Frost je Rang 1. „Stark“ erhält Schaden und Tempo je Rang 5, Mehrfachschuss 4, Zielsuche 1, Frost, Fächerschuss und Brand je Rang 2. Beide ausgerüsteten Builds starten mit 18 s Weißwein.
+
+| Boss | Frisch | Typisch | Stark |
+| --- | --- | --- | --- |
+| Sultan | Tod nach 120,2 s | Sieg nach 50,0 s, 2 Herzen verloren | Sieg nach 19,3 s, 0 Herzen verloren |
+| Pascha | Tod nach 57,0 s | Sieg nach 53,8 s, 4 Herzen verloren | Sieg nach 21,6 s, 1 Herz verloren |
+
+Alle sechs Versuche sehen beide Spezialmuster des jeweiligen Bosses. Die Modelle laufen mit festgelegten Builds und Eingaben. Spielgefühl und Schwierigkeit für menschliche Spieler sind im Browser zu prüfen.
+
+`node tests/test-balance-profile.cjs --long-run` fliegt vom regulären Start über die Arcade-Wertung in die Zugabe. Es simuliert zwei feste Zufallsfolgen mit null und mit drei Begleitern. Die Flugzeit erfasst Präzisionspassagen und Ruhrpott-Abstecher. Die Eingabelogik wählt Karten, nutzt Wein und Käserausch und weicht sichtbaren Gefahren aus. Sie startet ohne gekaufte Talente und verwendet den normalen Trefferpfad.
+
+| Zufallsstart | Pfohlen | Simulierte Flugzeit | Letzter erreichter Stand | Stufe |
+| ---: | ---: | ---: | --- | ---: |
+| 291 | 0 | 39:08 | Gezeitenwerft besiegt | 40 |
+| 731 | 0 | 39:34 | Gezeitenwerft besiegt | 43 |
+| 291 | 3 | 34:16 | Nach dem Großmeister ausgeschieden | 32 |
+| 731 | 3 | 39:44 | Gezeitenwerft besiegt | 37 |
+
+Die vier Läufe kamen auf rund 1,55 bis 2,31 Millionen Punkte. Diese Gesamtwerte geben eine Orientierung für die Brutbilanz. Gespeicherter Brutfortschritt beginnt erst nach dem tatsächlichen Fund des jeweiligen Eis.
+
+### Vergleich mit früheren Versionen
 
 | Boss / Build | 1.1.3 Zeit / Herzen verloren | 1.1.4 Zeit / Herzen verloren | 1.1.6 Zeit / Herzen verloren |
 | --- | --- | --- | --- |

@@ -10,11 +10,35 @@ const homingStrength=.3, seekSteering=.51*homingStrength;
 const fullEnemyDensityTime=20*60;
 const rageBaseDuration=12, orbXpMultiplier=1.5, snakeAmplitude=.85, comboWindow=4;
 const damageFrameTime=.18;
+const pilotHitInset=8;
 const breakShotDamage=.252,bounceCrustDamage=.21,hitFragmentDamage=.21;
 const doubleCheeseDamage=.48;
 const starOrbRadius=128,starOrbFlightTime=.36,starOrbPickupDelay=.25;
 const laserDamageScale=1.6,laserIntervalScale=2;
-const enemyHealthThreatScale=.9,bossHealthMultiplier=1.2;
+const bossHealthMultiplier=1.2;
+const growthStep=5*60;
+const openingGrace=15;
+// Multipliers at five-minute marks: Pfert damage, regular health, boss health.
+const runGrowth=[
+ {damage:1,enemy:1,boss:1},
+ {damage:1.42,enemy:1.30,boss:1.10},
+ {damage:2.10,enemy:1.65,boss:1.23},
+ {damage:3.10,enemy:2.11,boss:1.40},
+ {damage:3.85,enemy:2.65,boss:1.90},
+ {damage:4.70,enemy:3.18,boss:2.36},
+ {damage:5.60,enemy:3.80,boss:2.92},
+ {damage:6.60,enemy:4.45,boss:3.55},
+ {damage:7.50,enemy:5.10,boss:4.20}
+];
+function runScale(stat,time=t){
+ const position=time<growthStep?Math.max(0,time-openingGrace)/(growthStep-openingGrace):
+  Math.min(runGrowth.length-1,time/growthStep);
+ const index=Math.floor(position),start=runGrowth[index][stat],end=runGrowth[index+1]?.[stat]??start;
+ return start+(end-start)*(position-index);
+}
+function nextLevelCost(cost,nextLevel){
+ return Math.min(820,Math.ceil(cost*(nextLevel<9?1.38:1.19)));
+}
 function enemyDensity(time){
  return (25+125*clamp(time/fullEnemyDensityTime,0,1))*(firstBossDefeated?.85:1)/60;
 }
@@ -32,6 +56,7 @@ const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
 const types = ['Fliegender Simit','Teppichräuber','Fliegende Sucuk','Messingkanne','Basar-Fledermaus','Gewürzwirbel','Säbelteppich','Janitscharen-Kessel','Doppel-Sucuk','Panzerkarawane'];
 const bosses = ['Großwesir der Teppiche','Sultan der Kaffeekessel','Pascha der Sucuk','Dschinn der Gewürzmühle','Großmeister der Basarkarawane','Krasser Schalke-04-Fan','Hochofen-Horst · Nachtschicht','Prisma-Observatorium','Gezeitenwerft'];
 const mainBossOrder=[0,1,2,3,4,7,8];
+const firstBossGaps=[300,300,300,300,240,120,300];
 const levels = ['DIE GOLDENE STADT','DER GROSSE BASAR','DIE STERNE DER WÜSTE','DER TÜRKISE BOSPORUS','DER PALAST IM MORGENROT'];
 const districtDuration=180,terrainSegment=218,terrainSpeed=24;
 // Keep inward ledges and give the widest corridor 573 px against the original 478.
@@ -316,10 +341,16 @@ function cardPrerequisite(card){
  return card.requires.map(group=>group.map(id=>cardDefs.find(def=>def.id===id).title).join(' oder ')).join(' + ');
 }
 function cardButton(card,i){
- if(card.foalId)return '<button class="upgrade-card'+(card.rare?' rare':'')+'" id="card-'+i+
-  '"><span class="card-number">'+(i+1)+'</span><span class="card-icon">'+card.icon+'</span><strong>'+card.title+
-  '</strong><span class="card-effect">'+card.effect+'</span><span class="card-description">'+card.desc+
-  '</span><span class="card-rank">'+(card.duo?'Pfert + ':'')+'Pfohlen '+card.foalId+'</span></button>';
+ if(card.foalId){
+  const {item,shot}=pfohlenRun.units.find(unit=>unit.id===card.foalId);
+  const palette=PfertRanch.palettes[item.palette];
+  return '<button class="upgrade-card '+(card.duo?'foal-duo':'foal-only')+(card.rare?' rare':'')+'" id="card-'+i+
+   '" style="--foal-color:'+palette.shell+';--foal-light:'+palette.light+'"><span class="card-number">'+(i+1)+
+   '</span><span class="card-icon" aria-hidden="true">'+card.icon+'</span><strong>'+card.title+
+   '</strong><span class="card-effect">'+card.effect+'</span><span class="card-description">'+card.desc+
+   '</span><span class="card-rank"><span class="foal-symbol '+shot.id+'" aria-hidden="true"></span>'+
+   (card.duo?'Pfert + ':'')+'Pfohlen '+card.foalId+'</span><span class="foal-traits">'+palette.name+' · '+shot.name+'</span></button>';
+ }
  const rank=upgrades[card.id],prerequisite=cardPrerequisite(card);
  const ranks=Number.isFinite(card.max)?' / '+card.max:' · unbegrenzt';
  const effect=card.id==='healing'?cardEffect(card.id,rank):cardEffect(card.id,rank)+' → '+cardEffect(card.id,rank+1);
@@ -1022,7 +1053,26 @@ function clearRageShots(){
  if(warned&&warned.wait>0&&warned.wait<=.24)warned.overture=true;
  shots=shots.filter(s=>!onPlayfield(s));
 }
-function activateRage(){if(state!=='playing'||inPrecisionFlight()||player.rage<100||player.overdrive>0)return false;player.rage=0;player.overdrive=rageBaseDuration*(1+.06*metaCount('K1',[5,10])+.06*metaCount('K2',[5,10])+.03*(metaCount('K2',[11,12,14,15,17,18,19])+2*Number(owns('K2-21'))))*(owns('K2-23')?2.05:1)*gearFactor('rageDuration');player.metaRageMax=player.overdrive;player.metaAfterglow=0;player.metaLightning=1;heal(2);player.inv=Math.max(player.inv,owns('K3-13')?.85:.65);clearRageShots();if(owns('K3-22'))player.inv=Math.max(player.inv,1.5);if(owns('K3-23')){player.inv=Math.max(player.inv,3);player.metaRageLock=player.overdrive+5}for(const e of enemies){if(e.hp>0&&onPlayfield(e)){e.hp=0;death(e)}}enemies=enemies.filter(e=>e.hp>0);ring(player.x,player.y,'#b6f8ff',180);flashes.push({x:player.x,y:player.y,r:100,life:.15,maxLife:.15});shake=4;notice=2;noticeText='KÄSERAUSCH!';sound('overdrive');return true}
+function activateRage(){
+ if(state!=='playing'||inPrecisionFlight()||player.rage<100||player.overdrive>0)return false;
+ player.rage=0;
+ player.overdrive=rageBaseDuration*(1+.06*metaCount('K1',[5,10])+.06*metaCount('K2',[5,10])+
+  .03*(metaCount('K2',[11,12,14,15,17,18,19])+2*Number(owns('K2-21'))))*(owns('K2-23')?2.05:1)*gearFactor('rageDuration');
+ player.metaRageMax=player.overdrive;player.metaAfterglow=0;player.metaLightning=1;
+ heal(2);player.inv=Math.max(player.inv,owns('K3-13')?.85:.65);
+ clearRageShots();
+ if(owns('K3-22'))player.inv=Math.max(player.inv,1.5);
+ if(owns('K3-23')){player.inv=Math.max(player.inv,3);player.metaRageLock=player.overdrive+5}
+ player.rageSweep=new Set(enemies.filter(e=>e.leader&&e.chain?.guards===2));
+ try{
+  for(const e of enemies)if(e.hp>0&&onPlayfield(e)){
+   e.hp=0;death(e);
+  }
+ }finally{player.rageSweep=null}
+ enemies=enemies.filter(e=>e.hp>0);
+ ring(player.x,player.y,'#b6f8ff',180);flashes.push({x:player.x,y:player.y,r:100,life:.15,maxLife:.15});
+ shake=4;notice=2;noticeText='KÄSERAUSCH!';sound('overdrive');return true;
+}
 
 function clock(s){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0')}
 function sound(kind,strong=false){if(typeof PfertSound!=='undefined')PfertSound.play(kind,strong)}
@@ -1223,7 +1273,8 @@ function renderRanch(message='',focus=true){
  if(foal){
   const available=ranchWritable;
   const career=R.careers[care.career];
-  detail+='<h3>Pfohlen '+ranchFoal+' · Stufe '+rank+' / 10</h3><p>'+traits+' · '+care.xp+' EP · '+(rank-1-care.first-care.later)+' freie Skillpunkte</p>'+
+  const attack=pfohlenCombat?'<p>'+pfohlenCombat.shotType(foal.pattern).name+' · '+R.palettes[foal.palette].name+'</p>':'';
+  detail+='<h3>Pfohlen '+ranchFoal+' · Stufe '+rank+' / 10</h3><p>'+traits+' · '+care.xp+' EP · '+(rank-1-care.first-care.later)+' freie Skillpunkte</p>'+attack+
    button('ranch-train','Trainieren · 2 Käse',()=>change(d=>R.train(d,ranchFoal)),available&&rank<10&&data.cheese>=2);
   if(career){
    detail+='<p>'+career.name+'</p>'+['first','later'].map((skill,i)=>{
@@ -1778,19 +1829,32 @@ function offerCards(){
  const pool=available.filter(card=>!card.repeatable&&!card.rare);
  const rarePool=available.filter(card=>card.rare&&runTime>=120&&card.requires.every(group=>group.some(id=>upgrades[id]>0)));
  if(pool.length<3)pool.push(...available.filter(card=>card.repeatable));
- const pfohlenCard=pfohlenRun?.units.length?pfohlenCombat.offer(pfohlenRun,{
-  compatible:!laserBuild&&activeWeapon()<0,
-  hasElement:player.skill.id==='element'||player.skill.id==='salvo'||!!weaponElements[activeWeapon()]||upgrades.frost>0||upgrades.ember>0,
+ const companions=pfohlenRun?.units.length?pfohlenCombat.offer(pfohlenRun,{
+  hasElement:player.skill.id==='element'||player.skill.id==='salvo'||!!weaponElements[activeWeapon()]||
+   upgrades.frost>0||upgrades.ember>0||upgrades.chain>0,
   time:runTime
- }):null;
- if(!pool.length&&!pfohlenCard)return;
+ }):[];
+ if(!pool.length&&!rarePool.length&&!companions.length)return;
  choices=[];
- if(rarePool.length){
+ const regularChoices=3-companions.length;
+ const firstAttack=level<=5&&upgrades.damage+upgrades.multiShot+upgrades.seekShot<2?
+  pool.filter(card=>['damage','multiShot','seekShot'].includes(card.id)):[];
+ const healing=hearts<=maxHearts()-2&&available.find(card=>card.id==='healing');
+ if(healing){
+  choices.push(healing);
+  const index=pool.indexOf(healing);
+  if(index>=0)pool.splice(index,1);
+ }
+ const remaining=regularChoices-choices.length;
+ if(rarePool.length&&remaining>(firstAttack.length?1:0)){
   const weighted=rarePool.flatMap(card=>Array(card.id===lastRare?1:3).fill(card));
   const rare=weighted[Math.floor(rand(0,weighted.length))];
   if(!specialCards.has(rare.id)||Math.random()<.25){choices.push(rare);lastRare=rare.id}
  }
- const regularChoices=pfohlenCard?2:3;
+ if(firstAttack.length&&choices.length<regularChoices){
+  const card=drawCard(firstAttack);
+  choices.push(card);pool.splice(pool.indexOf(card),1);
+ }
  while(choices.length<regularChoices&&pool.length){
   const preferred=choices.length===regularChoices-1&&!choices.some(card=>!card.foalId&&player.skill.cards.includes(card.id))?
    pool.filter(card=>player.skill.cards.includes(card.id)):[];
@@ -1798,7 +1862,7 @@ function offerCards(){
   if(preferred.length)pool.splice(pool.indexOf(card),1);
   choices.push(card);
  }
- if(pfohlenCard)choices.push(pfohlenCard);
+ choices.push(...companions);
  state='upgrade';selectedCard=0;padBlocked=true;cancelCharge();overlay.classList.remove('hidden');overlay.classList.add('upgrade-overlay');
  sound('levelUp');
  overlay.innerHTML='<h2>Verbesserung wählen</h2><div class="cards">'+choices.map(cardButton).join('')+'</div><p class="hint">Klicken, 1 / 2 / 3 oder Pfeile / A D + Enter · Controller: Steuerkreuz + '+padHint(2)+'</p>';
@@ -1822,7 +1886,7 @@ function chooseCard(i){
  const card=choices[i];
  if(card.foalId){if(!pfohlenCombat.choose(pfohlenRun,card))return}
  else upgrades[card.id]++;
- if(card.id==='healing')heal(1);sound(card.rare?'synergy':'card');xp-=xpNeeded;level++;xpNeeded=Math.min(1500,Math.ceil(xpNeeded*(level<10?1.5:1.12)));choices=[];state='playing';cancelCharge();
+ if(card.id==='healing')heal(1);sound(card.rare?'synergy':'card');xp-=xpNeeded;level++;xpNeeded=nextLevelCost(xpNeeded,level);choices=[];state='playing';cancelCharge();
  overlay.classList.add('hidden');overlay.classList.remove('upgrade-overlay');notice=2.4;noticeText=card.title.toUpperCase()+
   (card.foalId?' · PFOHLEN '+card.foalId:' · RANG '+upgrades[card.id]);if(xp>=xpNeeded)offerCards();
 }
@@ -1836,7 +1900,27 @@ function gearAttackFactor(stat){
  return 1+gearBonus(stat)+(player.overdrive>0?gearBonus('rageDamage'):0)+
   (hearts===maxHearts()?gearBonus('fullDamage'):0)+(hearts<=2?gearBonus('lowDamage'):0);
 }
-function damage(base,hasWine=activeWeapon()>=0,applyGearDamage=true){const rageBonus=.03*(metaCount('K1',[1,2,3,4,6,7,8,9,11,12,14,15,17,18,19])+2*Number(owns('K1-21')));const active=player.overdrive>0,after=player.metaAfterglow>0;const rageFactor=active?1.35*(1+rageBonus)*(owns('K2-20')&&player.metaRageMax-player.overdrive<2?1.30:1):after?1.35:1;const low=hearts<=2?1+.03*metaCount('V3',[1,2,3,4,6,7,8,9])+(owns('V3-13')?.30:0)+(owns('V3-23')?1.20:0)+(hearts<=1&&owns('V3-22')?.45:0):1;metaLastCritical=Math.random()<Math.min(1,cardValues.critical(upgrades.critical)+.03*metaCount('A2',[5,10])+(owns('A2-22')?.12:0)+gearBonus('criticalChance'));const criticalFactor=metaLastCritical?2+.06*(metaCount('A2',[11,12,14,15,17,18,19])+2*Number(owns('A2-21')))+(owns('A2-23')?1.50:0)+gearBonus('criticalDamage'):(owns('A2-23')?.85:1);return 1.5*playerHitDamage*base*(owns('S1')?1.06:1)*cardValues.damage(upgrades.damage)*(1+cardValues.mastery(upgrades.mastery))*rageFactor*low*(owns('Q10')&&active?2:1)*(1+(owns('Q1')?.09:0)+(player.metaRevenge>0?.30:0))*(hasWine?1+.06*metaCount('W2',[5,10])+.03*(metaCount('W2',[11,12,14,15,17,18,19])+2*Number(owns('W2-21'))):1)*criticalFactor*(applyGearDamage?gearAttackFactor():1)}
+function runDamageBase(){
+ return 1.5*playerHitDamage*runScale('damage')*(owns('S1')?1.06:1)*
+  cardValues.damage(upgrades.damage)*(1+cardValues.mastery(upgrades.mastery));
+}
+function damage(base,hasWine=activeWeapon()>=0,applyGearDamage=true){
+ const rageBonus=.03*(metaCount('K1',[1,2,3,4,6,7,8,9,11,12,14,15,17,18,19])+2*Number(owns('K1-21')));
+ const raging=player.overdrive>0,opening=owns('K2-20')&&player.metaRageMax-player.overdrive<2;
+ const rageFactor=raging?1.35*(1+rageBonus)*(opening?1.30:1):player.metaAfterglow>0?1.35:1;
+ const low=hearts<=2?1+.03*metaCount('V3',[1,2,3,4,6,7,8,9])+(owns('V3-13')?.30:0)+
+  (owns('V3-23')?1.20:0)+(hearts<=1&&owns('V3-22')?.45:0):1;
+ const criticalChance=cardValues.critical(upgrades.critical)+.03*metaCount('A2',[5,10])+
+  (owns('A2-22')?.12:0)+gearBonus('criticalChance');
+ metaLastCritical=Math.random()<Math.min(1,criticalChance);
+ const criticalFactor=metaLastCritical?2+.06*(metaCount('A2',[11,12,14,15,17,18,19])+2*Number(owns('A2-21')))+
+  (owns('A2-23')?1.50:0)+gearBonus('criticalDamage'):(owns('A2-23')?.85:1);
+ const wineFactor=hasWine?1+.06*metaCount('W2',[5,10])+
+  .03*(metaCount('W2',[11,12,14,15,17,18,19])+2*Number(owns('W2-21'))):1;
+ const revengeFactor=1+(owns('Q1')?.09:0)+(player.metaRevenge>0?.30:0);
+ return runDamageBase()*base*rageFactor*low*(owns('Q10')&&raging?2:1)*revengeFactor*
+  wineFactor*criticalFactor*(applyGearDamage?gearAttackFactor():1);
+}
 function heartsAfterHealing(amount,multiplier=1){
  if(owns('V3-23')&&hearts<=2)amount=Math.round(amount)*.5;
  return Math.min(maxHearts(),hearts+amount*multiplier);
@@ -1953,8 +2037,8 @@ function sweptEnemyContact(e,oldX,oldY,playerX,playerY){
  // Use relative motion to catch a crossing even if both boxes miss at frame end.
  let first=0,last=1;
  for(const [from,to,half] of [
-  [oldX-playerX,e.x-player.x,(e.w+player.w-8)/2],
-  [oldY-playerY,e.y-player.y,(e.h+player.h-8)/2]
+  [oldX-playerX,e.x-player.x,(e.w+player.w-pilotHitInset)/2],
+  [oldY-playerY,e.y-player.y,(e.h+player.h-pilotHitInset)/2]
  ]){
   const delta=to-from;
   if(delta===0){if(Math.abs(from)>=half)return false;continue}
@@ -1993,7 +2077,10 @@ function death(e){
    const leader=e.chain.leader;
    if(leader?.hp>0)ring(leader.x,leader.y,'#e4cf9f',e.chain.guards===2?36:22);
   }
-  else if(e.chain.guards===2){score+=250;notice=2;noticeText='KÄSEKETTE · +250'}
+  else if(e.chain.guards===2&&(!player.rageSweep||player.rageSweep.has(e))){
+   score+=250;notice=2;noticeText='KÄSEKETTE · +250';
+   for(const offset of [-14,0,14])dropOrb(e.x,e.y+offset,1);
+  }
  }
  if(e.rareEnemy&&!e.equipmentDropped){e.equipmentDropped=true;dropGear(e.x,e.y)}
  if(owns('A3-22')&&e.burnLife>0){const amount=(e.metaLastDamage||0)*.60*(owns('A3-23')?2.50:1);ring(e.x,e.y,'#ffb483',67.5);for(const target of enemies)if(target!==e&&target.hp>0&&Math.hypot(target.x-e.x,target.y-e.y)<67.5)damageEnemy(target,amount,target.x,target.y)}
@@ -2017,6 +2104,11 @@ function spawnPickup(i,y=rand(105,475)){
  const w=30;
  pickups.push({x:W+w/2+25,y,i,w,h:42,age:0});
 }
+function reliefPickup(ahead){
+ const x=Math.min(W-40,player.x+ahead);
+ pickups.push({x,y:flyY(x,player.y,28),i:5,w:30,h:42,age:0});
+ player.nextRelief=runTime+75;
+}
 const fieldPowerups={
  rockets:{name:'Suchraketen',color:'#ffcd6d',laserRGB:[112,0,0]},
  shield:{name:'Schutzschild',color:'#93fce0',laserRGB:[0,100,0]},
@@ -2039,6 +2131,8 @@ function updatePickupSpawns(dt){
   if(shouldSpawnPickup(i,Math.random()))spawnPickup(i);
   drop=rand(12,19);
  }
+ if(!boss&&runMode==='regular'&&hearts<=2&&runTime>=(player.nextRelief??0)&&
+  !pickups.some(p=>p.i===5&&!p.dead))reliefPickup(168);
  if(secret||boss||t<45||t>=introDuration||player.weaponWineSeen||player.metaWeaponFound)return;
  if(pickups.some(p=>styles[p.i]&&!p.dead))return;
  const i=weaponWineTypes[Math.floor(rand(0,weaponWineTypes.length))];
@@ -2188,7 +2282,7 @@ function shotInterval(){
  const base=weapon<0&&player.skill.id==='laser'?.31*laserIntervalScale:weapon===3?Math.max(.42,.34*(1+cardValues.duration(upgrades.duration)+cardValues.cellar(upgrades.cellar))+.04):(intervals[weapon]||.24);
  const rate=1+.03*(metaCount('A1',[11,12,14,15,17,18,19])+2*Number(owns('A1-21')));
  const gearRate=1+gearBonus('autoRate')+gearBonus(weapon<0?'standardRate':'wineRate');
- const duo=weapon<0&&player.skill.id!=='laser'&&pfohlenRun?.units.length?pfohlenCombat.pfertTempo(pfohlenRun,runTime):1;
+ const duo=pfohlenRun?.units.length?pfohlenCombat.pfertTempo(pfohlenRun,runTime):1;
  return base/(rate*playerFireRate*gearRate*duo)*(owns('A1-23')?1.25:1)/(owns('W3-23')?(weapon>=0?1.75:.85):1);
 }
 function pfohlenCorridor(x,margin){
@@ -2221,35 +2315,41 @@ function updatePfohlenMotion(dt,reset=false){
 }
 function pfohlenStandardReference(){
  const {id}=player.skill;
- const mastery=cardValues.mastery(upgrades.mastery);
  const ordinaryTalents=1+.03*metaCount('A1',[1,2,3,4,6,7,8,9])+(owns('A1-23')?1.20:0);
  const skill=id==='laser'?1.22*laserDamageScale*(1+(cardValues.duration(upgrades.duration)+cardValues.cellar(upgrades.cellar))*.55)*
   (1+.08*Number(owns('A1-5'))+.16*Number(owns('A3-23'))):
   id==='precision'?1.77*(1+.08*Number(owns('A2-5'))+.16*Number(owns('A2-23'))):id==='element'?.90:1;
- return 1.5*playerHitDamage*skill*(owns('S1')?1.06:1)*cardValues.damage(upgrades.damage)*(1+mastery)*
-  ordinaryTalents*(1+(owns('Q1')?.09:0))*gearAttackFactor('standardDamage');
+ return runDamageBase()*skill*ordinaryTalents*(1+(owns('Q1')?.09:0))*gearAttackFactor('standardDamage');
 }
 function pfohlenShoot(unit,angle,amount,kind){
  if(!unit.visible||bullets.length>=bulletLimit||
   bullets.reduce((sum,b)=>sum+Number(!!b.foalId&&!b.dead),0)>=pfohlenCombat.maxProjectiles)return;
- const speed=470*(1+.03*pfohlenCombat.rank(unit,'pfeilschweif'));
- const {shell,light}=PfertRanch.palettes[unit.item.palette]||PfertRanch.palettes[0];
+ const {shot}=unit, speed=shot.speed*(1+.03*pfohlenCombat.rank(unit,'pfeilschweif'));
+ const colors=PfertRanch.palettes[unit.item.palette];
  const x=unit.x+17,y=unit.y-3,edge=pfohlenCorridor(x,0);
- if(y-3<=edge.top||y+3>=edge.bottom)return;
- bullets.push({x,y,vx:speed*Math.cos(angle),vy:speed*Math.sin(angle),w:9,h:6,
+ if(y-shot.h/2<=edge.top||y+shot.h/2>=edge.bottom)return;
+ bullets.push({x,y,vx:speed*Math.cos(angle),vy:speed*Math.sin(angle),w:shot.w,h:shot.h,
   life:1.75*(1+.04*pfohlenCombat.rank(unit,'weitflug')),age:0,foalId:unit.id,foalKind:kind,
-  foalPierce:kind==='standard'&&unit.cards.pierce?1:0,style:'pfohlen',damage:amount,colors:{shell,light},hit:new Set()});
+  foalPierce:kind==='standard'&&unit.cards.pierce?1:0,foalShot:shot.id,foalWave:kind==='standard'?shot.wave:0,
+  style:'pfohlen',damage:amount,colors,hit:new Set()});
 }
 function pfohlenAim(unit){
  let target=null,dist=Infinity;
+ const {angle,aimHeight,speed}=unit.shot,spread=Math.tan(angle);
  for(const e of enemies){
   if(e.hp<=0||e.exited||!aimVisible(e))continue;
   const dx=e.x-unit.x,dy=e.y-unit.y;
-  if(dx<35||Math.abs(dy)>58||Math.abs(dy/dx)>.14||dx>=dist)continue;
+  if(dx<35||Math.abs(dy)>aimHeight||Math.abs(dy)>dx*spread||dx>=dist)continue;
   target=e;dist=dx;
  }
- if(!target)target=bossAimPoint(unit.x,unit.y);
- return target&&aimVisible(target)?clamp(Math.atan2(target.y-unit.y,target.x-unit.x),-.14,.14):0;
+ if(!target){
+  target=bossAimPoint(unit.x,unit.y);
+  if(target&&!boss.strike&&!boss.encounter?.cue){
+   const travel=Math.min(.8,(target.x-unit.x)/speed);
+   target.y+=clamp(bossFlightY(boss.age+travel)-bossFlightY(boss.age),-65,65);
+  }
+ }
+ return target&&aimVisible(target)?clamp(Math.atan2(target.y-unit.y,target.x-unit.x),-angle,angle):0;
 }
 function updatePfohlenFire(dt){
  if(!pfohlenRun?.units.length||inPrecisionFlight())return;
@@ -2270,7 +2370,7 @@ function updatePfohlenFire(dt){
     const side=amount*.23*(1+.04*pfohlenCombat.rank(unit,'breitspur'));
     for(const angle of [-.24,.24])pfohlenShoot(unit,unit.aim+angle,side,'side');
    }
-   const time=.24/(playerFireRate*pfohlenCombat.tempo(unit,runTime));
+   const time=.22*unit.shot.interval/(playerFireRate*pfohlenCombat.tempo(unit,runTime));
    unit.cooldown=Math.max(.001,unit.cooldown+time);
   }
   if(unit.extraSalvo){
@@ -2280,24 +2380,27 @@ function updatePfohlenFire(dt){
  }
 }
 function pfohlenPfertFactor(source,target){
- return source.pfohlenStandard&&pfohlenRun?.units.length?pfohlenCombat.pfertFactor(pfohlenRun,target,runTime):1;
+ if(!source.pfohlenMain||!pfohlenRun?.units.length)return 1;
+ const elements=source.elements;
+ return pfohlenCombat.pfertFactor(pfohlenRun,target,runTime,{
+  standard:source.pfohlenStandard,segment:!!target.aim,
+  element:!!(elements&&(elements.fire>0||elements.frost>0||elements.earth||elements.lightning))
+ });
 }
 function notePfohlenPfertHit(source,target,segment){
  if(!source.pfohlenMain||!pfohlenRun?.units.length)return;
- const elements=source.elements;
- pfohlenCombat.pfertHit(pfohlenRun,target,runTime,{main:true,manual:source.pfohlenManual,standard:source.pfohlenStandard,segment,
-  element:!!(elements&&(elements.fire>0||elements.frost>0||elements.earth||elements.lightning))});
+ pfohlenCombat.pfertHit(pfohlenRun,target,runTime,{main:true,manual:source.pfohlenManual,standard:source.pfohlenStandard,segment});
 }
 function applyPfohlenFollowups(unit,b,e,amount){
- const follow=pfohlenCombat.followups(pfohlenRun,unit,b,e,runTime,amount);
+ const follow=pfohlenCombat.followups(pfohlenRun,unit,b,e,runTime);
  if(e.hp>0&&follow.slow){
   e.slow=Math.max(e.slow||0,follow.slow);e.slowTime=Math.max(e.slowTime||0,.6);eruptElement('frost',e);
+  e.pfohlenFrostUntil=runTime+.6;
  }
  if(e.hp>0&&follow.ember){
   e.pfohlenEmberDps=Math.max(e.pfohlenEmberUntil>runTime?e.pfohlenEmberDps:0,amount*.40);
   e.pfohlenEmberUntil=Math.max(e.pfohlenEmberUntil||0,runTime+.8);eruptElement('fire',e);
  }
- if(e.hp>0&&follow.pulse)damageEnemy(e,follow.pulse,e.x,e.y,false);
  if(follow.chain){
   let next=null,minDistance=follow.chain**2;
   for(const target of enemies){
@@ -2320,7 +2423,10 @@ function resolvePfohlenProjectile(b){
   b.hit.add(target);
   const own=pfohlenCombat.hitAmount(pfohlenRun,unit,b,target,runTime,segment);
   const amount=own*directHitGuard(target,b,segment,b.x,b.y);
-  if(segment)damagePart(target,amount,b.x,b.y,1,false);
+  if(segment){
+   damagePart(target,amount,b.x,b.y,1,false);
+   if(target.hp>0)pfohlenCombat.followups(pfohlenRun,unit,b,target,runTime,true);
+  }
   else{
    target.lastCharged=false;target.lastImpact=b.style;
    damageEnemy(target,amount,b.x,b.y,false);
@@ -2348,12 +2454,6 @@ function drawPfohlen(){
   if(PfertRanchArt.drawFlight)PfertRanchArt.drawFlight(c,unit.item,unit.x,unit.y,unit.pose,1);
   else PfertRanchArt.draw(c,unit.item,unit.x,unit.y,1,true,unit.pose,1);
  }
-}
-function drawPfohlenShot(b){
- const x=Math.round(b.x),y=Math.round(b.y);
- c.fillStyle='#242438';c.fillRect(x-5,y-2,10,5);
- c.fillStyle=b.colors.shell;c.fillRect(x-4,y-1,8,3);
- c.fillStyle=b.colors.light;c.fillRect(x-1,y,4,1);
 }
 function updateAutoFire(dt){
  const weapon=activeWeapon();
@@ -2641,7 +2741,7 @@ function fireCharge(special=false){
  if(weapon>=0){for(const b of bullets.slice(firstNew))b.damage*=1.15;for(const beam of beams.slice(firstBeam))beam.damage*=1.15}
  if(pfohlenRun?.units.length){
   const main=style==='light'||style==='port'||style==='storm'?beams[firstBeam]:bullets[firstNew];
-  if(main){main.pfohlenMain=true;main.pfohlenManual=charged;main.pfohlenStandard=!charged&&weapon<0;}
+  if(main){main.pfohlenMain=true;main.pfohlenManual=charged;main.pfohlenStandard=!charged;}
  }
  const attackFactor=gearAttackFactor(charged?'specialDamage':weapon>=0?'wineDamage':'standardDamage');
  const bossFactor=gearFactor('bossDamage');
@@ -2760,7 +2860,8 @@ function spawnLaterMainWaves(previousTime){
 }
 function pfohlenEnemyHealth(hp){return hp*(pfohlenRun?.balance.health??1)}
 function enemy(i,y){
- const elite=t>120&&Math.random()<Math.min(.22,.06+t/4500), hp=pfohlenEnemyHealth(Math.round([2,3,4,5,4,6,6,9,9,14][i]*(1+threat*enemyHealthThreatScale)*(elite?1.4:1))*(elite?1:.9)*2*(i===0?2:1));
+ const elite=t>120&&Math.random()<Math.min(.22,.06+t/4500);
+ const hp=pfohlenEnemyHealth(Math.round([2,3,4,5,4,6,6,9,9,14][i]*runScale('enemy')*(elite?1.4:1))*(elite?1:.9)*2*(i===0?2:1));
  const sizes=[[42,42],[56,46],[54,34],[46,54],[58,34],[46,58],[60,44],[52,54],[60,48],[78,62]][i];
  const unit={i,x:W+sizes[0]/2+8,y:y??270,w:sizes[0],h:sizes[1],hp,max:hp,age:0,fire:rand(1,2.8),speed:rand(65,100)+Math.min(t/20,90),phase:rand(0,6),flash:0,elite,slow:0,slowTime:0,burnLife:0,burnDps:0};
  enemies.push(unit);
@@ -2782,7 +2883,8 @@ function spawnRearWave(previousTime){
  const lanes=rearLanes.filter(y=>Math.abs(y-player.y)>=90);
  for(const y of lanes.slice(0,2)){
   const unit=enemy(4,y);
-   Object.assign(unit,{rear:true,x:-unit.w/2-8,speed:195,elite:false,hp:pfohlenEnemyHealth(8),max:pfohlenEnemyHealth(8)});
+   const hp=pfohlenEnemyHealth(Math.round(8*runScale('enemy')));
+   Object.assign(unit,{rear:true,x:-unit.w/2-8,speed:195,elite:false,hp,max:hp});
  }
 }
 function updateFormation(previousTime){
@@ -2875,7 +2977,7 @@ function spawnBlocker(previousTime){
  const index=blockerOffsets.findIndex(offset=>previousTime<cycleStart+offset&&t>=cycleStart+offset);
  if(index<0||enemies.some(unit=>unit.blocker))return;
  const unit=enemy(9,(cycle+index)%2===0?205:395);
- const hp=pfohlenEnemyHealth(2*Math.round(55*(1+threat*enemyHealthThreatScale)));
+ const hp=pfohlenEnemyHealth(2*Math.round(55*runScale('enemy')));
  Object.assign(unit,{blocker:true,lifetime:blockerDuration,x:W+165+8,w:330,h:210,speed:24,elite:false,hp,max:hp});
 }
 function spawnBlockerPatrol(dt){
@@ -2887,7 +2989,7 @@ function spawnBlockerPatrol(dt){
  if(!blockerPatrolQueue.length)blockerPatrolQueue=blockerPatrols.slice();
  const index=Math.floor(Math.random()*blockerPatrolQueue.length);
  const [patrol]=blockerPatrolQueue.splice(index,1);
- const unit=enemy(9,patrol.fromY),hp=pfohlenEnemyHealth(2*Math.round(patrol.hp*(1+threat*enemyHealthThreatScale)));
+ const unit=enemy(9,patrol.fromY),hp=pfohlenEnemyHealth(2*Math.round(patrol.hp*runScale('enemy')));
  const edge=patrol.side===1?W+patrol.w/2+8:-patrol.w/2-8;
  Object.assign(unit,{blocker:true,patrol,edge,x:edge,w:patrol.w,h:patrol.h,hp,max:hp,
   elite:false,lifetime:patrolDuration,sweepTime:0});
@@ -2907,7 +3009,7 @@ function moveBlockerPatrol(e,dt){
 const regularEntryLanes=[270,170,375,225,425,125,320,460,200,345,285];
 function spawnRareEnemy(y){
  if(!rareEnemyQueue.length)rareEnemyQueue=shuffled(rareEnemies);
- const rareEnemy=rareEnemyQueue.pop(),hp=pfohlenEnemyHealth(16*(1+threat*enemyHealthThreatScale));
+ const rareEnemy=rareEnemyQueue.pop(),hp=pfohlenEnemyHealth(16*runScale('enemy'));
  const enemy={i:0,rareEnemy,x:W+38,y,w:60,h:54,hp,max:hp,age:0,fire:1.45,
   speed:112,phase:0,flash:0,elite:false,slow:0,slowTime:0,burnLife:0,burnDps:0};
  if(runMode==='regular'&&!secret&&!player.immortal&&ranchWritable&&ranchRunTime<900&&PfertRanch.canStore(ranchData)){
@@ -3315,7 +3417,8 @@ function hurt(source,sourceX=player.x,sourceY=player.y,impactShot=null){
   if(hearts===1&&owns('V3-16')&&!player.metaRecover){player.metaRecover=true;heal(1);showProtection('HERZ REGENERIERT')}
  }
  player.inv=1.5*(1+.06*(metaCount('V3',[11,12,14,15,17,18,19])+2*Number(owns('V3-21')))+.03*metaCount('V2',[1,2,3,4,6,7,8,9]))*(lostHeart?gearFactor('hitProtection'):1);shake=4;if(hearts<=0){
-  player.fatalFrame={x:player.x,y:player.y,w:player.w-(source==='contact'?8:0),h:player.h-(source==='contact'?8:0),source,
+  const inset=source==='contact'||source==='projectile'?pilotHitInset:0;
+  player.fatalFrame={x:player.x,y:player.y,w:player.w-inset,h:player.h-inset,source,
    shot:impactShot?{...impactShot}:null};
   render(true);player.fatalFrame.image=snapshot();
   end();
@@ -3412,7 +3515,8 @@ function end(died=true,victory=false){
  const results=died||victory?saveScore(score,runTime,player.encore?'Zugabe':victory?'Abspann':'Arcade',player.skill.id):null;
  const comeback=comebacks[Math.floor(rand(0,comebacks.length))],build=Object.values(upgrades).reduce((a,b)=>a+b,0);
  overlay.innerHTML=(died?'<div class="eyebrow">✦ DER BASAR HAT DICH AUSGELACHT ✦</div><h1>OH PFERT<span>✦</span></h1>'+
-  '<p class="roast">'+roasts[roast]+'</p><p class="comeback">'+comeback+'</p>':victory?'<h1>Abspann · Pascha besiegt</h1>':'<h1>Runde beendet</h1>')+
+  '<p class="roast">'+roasts[roast]+'</p><p class="comeback">'+comeback+'</p>':
+  victory?(player.victoryBoss===8?'<h1>Gezeitenwerft besiegt</h1>':'<h1>Abspann · Pascha besiegt</h1>'):'<h1>Runde beendet</h1>')+
   '<button id="result-home">Zurück zum Hauptmenü · Esc / Start</button>'+
   '<p class="run-stats">'+numberLabel.format(score)+' Punkte · '+clock(runTime)+' überlebt · Stufe '+level+' · '+build+' Karten · '+player.skill.title+'</p>'+
   damageSummary()+(died&&player.fatalFrame?'<button id="inspect-hit">Trefferlupe öffnen · L / Y</button>':'')+flightSummary()+'<div class="result-actions"><button id="again">ICH BIN NOCH NICHT FERTIG →</button>'+
@@ -3423,8 +3527,7 @@ function end(died=true,victory=false){
  bindHomeControls();
 }
 function setupSegments(b){
- const calibratedHp={0:.35,1:.39,6:.155};
- const baseHealth=b.max*12.5*.9*(calibratedHp[b.i]||1);
+ const baseHealth=b.max*12.5*.9;
  const healthMultiplier=2*bossHealthMultiplier*(b.i===5?.6:1);
  const layout=PfertArt.bossLayout(b.i),weight=layout.reduce((sum,p)=>sum+(p.weight||1),0);
  b.parts=layout.map(part=>{
@@ -3526,12 +3629,15 @@ function updateBeam(beam,dt){
 }
 function startBoss(bazaarEncounter=false){
  starRoute=null;starCave=null;formation=null;arcadeFire=null;
- const i=mainBossOrder[bossCount%mainBossOrder.length],cycle=Math.floor(bossCount/mainBossOrder.length);
+ const position=bossCount%mainBossOrder.length,i=mainBossOrder[position],cycle=Math.floor(bossCount/mainBossOrder.length);
+ const openingHealth={0:.35,1:.44,2:.52,3:.75,4:.80};
+ const base=cycle?176+18*cycle+position*9:(90+i*15)*(openingHealth[i]??1);
  const attackRate=i===1?1.5:1;
- boss=setupSegments({i,x:i===0&&bazaarEncounter?1050:830,y:270,w:150,h:146,hp:0,max:(90+cycle*30+i*15)*(1+threat*.3),age:0,fire:1.5/attackRate,warning:0,attackRate});
+ boss=setupSegments({i,x:i===0&&bazaarEncounter?1050:830,y:270,w:150,h:146,hp:0,max:base*runScale('boss'),age:0,fire:1.5/attackRate,warning:0,attackRate});
  if(i===1||i>=7||(bazaarEncounter&&bossCount===0))boss.encounter={phase:1};
  stashBossPickups();
- sound('boss');bossCount++;nextBoss+=300;enemies=[];shots=[];notice=3;noticeText=bosses[i].toUpperCase();ring(830,270,'#ffd58b',130);
+ if(runMode==='regular'&&hearts<=2)reliefPickup(96);
+ sound('boss');bossCount++;nextBoss+=cycle?300:firstBossGaps[position];enemies=[];shots=[];notice=3;noticeText=bosses[i].toUpperCase();ring(830,270,'#ffd58b',130);
 }
 function stashBossPickups(){
  bossPickups.push(...pickups.filter(p=>!p.dead));
@@ -3549,7 +3655,7 @@ function leaveRuhr(){
  restoreBossPickups();spawn=2;notice=4;player.inv=2;
  noticeText=defeated?'BESIEGT · '+defeated.toUpperCase():'ZURÜCK IN DIE WOLKEN!';
 }
-function startRuhrBoss(){arcadeFire=null;sound('boss');const i=secretType===2?6:5;boss=setupSegments({i,x:830,y:270,w:150,h:146,max:(i===6?155:120)*(1+threat*.33),age:0,fire:1.5,warning:0,encounter:{phase:1}});stashBossPickups();enemies=[];shots=[];notice=3;noticeText=bosses[i].toUpperCase()}
+function startRuhrBoss(){arcadeFire=null;sound('boss');const i=secretType===2?6:5;boss=setupSegments({i,x:830,y:270,w:150,h:146,max:(i===6?155*.30:104)*runScale('boss'),age:0,fire:1.5,warning:0,encounter:{phase:1}});stashBossPickups();enemies=[];shots=[];notice=3;noticeText=bosses[i].toUpperCase()}
 function vizierGuard(part){return boss?.i===0&&boss.strike&&part.role===1&&part.hp>0}
 function directHitGuard(target,source,isBoss,x,y){
  const moved=source.stepX||source.stepY;
@@ -3589,6 +3695,7 @@ function applyAilment(b,e){
   const existing=e.slowTime>0?e.slow:0;
   e.slow=Math.min(.65,existing+(1-existing)*slow);
   e.slowTime=Math.max(e.slowTime||0,1.8*duration);
+  e.pfertFrostUntil=Math.max(e.pfertFrostUntil||0,runTime+1.8*duration);
  }
  const burnBonus=1+.06*(metaCount('A3',[11,12,14,15,17,18,19])+2*Number(owns('A3-21')))+(owns('Q3')&&player.overdrive>0?.24:0)+(owns('Q9')&&activeWeapon()>=0?.24:0);
  if(elements.fire>0){
@@ -3621,7 +3728,9 @@ function onHit(b,e,x,y){
   player.metaElementHits=(player.metaElementHits||0)+1;
   if(player.metaElementHits%10===0){const duration=1+.12*metaCount('A3',[5,10]);if(owns('A3-13')){const burnBonus=1+.06*(metaCount('A3',[11,12,14,15,17,18,19])+2*Number(owns('A3-21')));e.burnLife=Math.max(e.burnLife||0,2*duration);e.burnDps=Math.max(e.burnDps||0,b.damage*.45*(e.aim?b.bossFactor??1:1)*burnBonus*(owns('A3-23')?2.50:1))}if(owns('A3-16')){e.slow=Math.max(e.slow||0,.45);e.slowTime=Math.max(e.slowTime||0,2*duration)}}
   if(owns('A3-20')&&runTime>=(player.metaSparkReady||0)){const target=enemies.filter(v=>v!==e&&v.hp>0).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y))[0];if(target){player.metaSparkReady=runTime+1;arcs.push({x,y,tx:target.x,ty:target.y,life:.16,maxLife:.16});damageEnemy(target,b.damage*.75*(owns('A3-23')?2.50:1),target.x,target.y);eruptElement('lightning',target)}}
-  if(upgrades.shatter>0&&e.slowTime>0&&(e.burnLife>0||e.pfohlenEmberUntil>runTime)&&!(e.shatterCooldown>0)){
+  const pfertFrost=e.pfertFrostUntil>runTime||e.slowTime>0&&!(e.pfohlenFrostUntil>runTime);
+  const fireAndFrost=e.slowTime>0&&(e.burnLife>0||pfertFrost&&e.pfohlenEmberUntil>runTime);
+  if(upgrades.shatter>0&&fireAndFrost&&!(e.shatterCooldown>0)){
    e.shatterCooldown=.4;ring(x,y,'#bbf4ff',62+upgrades.shatter*8);flashes.push({x,y,r:35,life:.1,maxLife:.1});sound('shatter');
    for(const target of enemies)if(target.hp>0&&Math.hypot(target.x-x,target.y-y)<70){
     damageEnemy(target,b.damage*cardValues.shatter(upgrades.shatter),target.x,target.y);
@@ -3675,6 +3784,7 @@ function damagePart(part,amount,x,y,bossFactor=1,pfertAttack=true){
  const defeated=boss;
  flightStats.bosses++;
  if(player.contract===2)settleContract(hearts>=4);
+ if(!secret&&runMode==='regular')heal(1);
  sound('bossClear');
  dropGear(defeated.x,defeated.y,true,secret);
  if(defeated.i===0)firstBossDefeated=true;
@@ -3696,9 +3806,17 @@ function damagePart(part,amount,x,y,bossFactor=1,pfertAttack=true){
  if(secret)beginTransition('leave');
  boss=null;shots=[];restoreBossPickups();
  notice=3;noticeText='BESIEGT · '+bosses[defeated.i].toUpperCase();
- if(defeated.i===2&&runMode==='regular'&&!player.encore){
+ const arcadeClear=defeated.i===2&&!player.encore;
+ const encoreClear=defeated.i===8&&player.encore&&bossCount===mainBossOrder.length;
+ if(runMode==='regular'&&(arcadeClear||encoreClear)){
+  player.victoryBoss=defeated.i;
   state='encore';cancelCharge();padBlocked=true;
-  overlay.innerHTML='<h2>Pascha besiegt</h2><p>'+score+' Punkte · '+clock(runTime)+'</p><button id="credits">Abspann und Wertung · A</button><button id="encore">Zugabe spielen · B</button><button id="victory-home">Zurück zum Hauptmenü · Esc / Start</button>';
+  const heading=arcadeClear?'Pascha besiegt':'Gezeitenwerft besiegt';
+  const detail=arcadeClear?'<p>Vier weitere Bosse warten in der Zugabe.</p>':'';
+  const play=arcadeClear?'Zugabe spielen':'Weiterfliegen';
+  overlay.innerHTML='<h2>'+heading+'</h2><p>'+score+' Punkte · '+clock(runTime)+'</p>'+detail+
+   '<button id="credits">Abspann und Wertung · A</button><button id="encore">'+play+' · B</button>'+
+   '<button id="victory-home">Zurück zum Hauptmenü · Esc / Start</button>';
   overlay.classList.remove('hidden');document.getElementById('credits').addEventListener('click',()=>end(false,true));
   document.getElementById('encore').addEventListener('click',continueEncore);
   document.getElementById('victory-home').addEventListener('click',()=>{end(false,true);goToStartMenu()});
@@ -3729,8 +3847,7 @@ function updateBossEncounter(b,dt){
  const encounter=b.encounter;
  if(!encounter)return false;
  const profile=bossPhaseProfiles[b.i];
- if(encounter.phase===1&&b.hp<=b.max/2){
-  b.special=null;
+ if(encounter.phase===1&&b.hp<=b.max/2&&!b.special){
   Object.assign(encounter,{phase:2,elapsed:0,fromX:b.x,fromY:b.y,toY:b.y<270?profile.bottom:profile.top});
  }
  const arrival=bossWarningTime+bossTravelTime;
@@ -3835,6 +3952,7 @@ function updateBossSpecial(b,dt){
  }
  return true;
 }
+function bossFlightY(age){return 270+Math.sin(age*.8)*120}
 function updateBoss(dt){
  if(!boss)return;let chill=0;
  for(const part of [...boss.parts]){part.flash=Math.max(0,part.flash-dt);part.slowTime=Math.max(0,(part.slowTime||0)-dt);if(part.slowTime<=0)part.slow=0;part.shatterCooldown=Math.max(0,(part.shatterCooldown||0)-dt);if(part.hp>0)chill=Math.max(chill,part.slow||0);
@@ -3850,7 +3968,7 @@ function updateBoss(dt){
   boss.age+=step;
   if(!specialActive)boss.fire-=step;
   boss.x+=(830-boss.x)*Math.min(1,dt*2);
-  const targetY=270+Math.sin(boss.age*.8)*120;
+  const targetY=bossFlightY(boss.age);
   boss.y=boss.encounter?.phase===2?boss.y+(targetY-boss.y)*Math.min(1,dt*3):targetY;
   const delayed=boss.delayedVolley;
   if(delayed){
@@ -3905,7 +4023,8 @@ function encounterThreat(time,cards,hasWine){
  const comfort=(cards.healing||0)+(cards.agility||0)+(cards.magnet||0)+(cards.guard||0);
  const synergies=(cards.fork||0)*.3+(cards.cascade||0)*.25+(cards.shatter||0)*.3+
   (cards.echoForge||0)*.35+(cards.orbital||0)*.3;
- return Math.min(4.5,time/440+(ranks-comfort)*.055+synergies*.5+(hasWine?.1:0));
+ const buildPressure=Math.min(.65,(ranks-comfort)*.055+synergies*.5+(hasWine?.1:0));
+ return Math.min(3.8,time/520+buildPressure);
 }
 function movePilot(dt){
  const dx=clamp(Number(keys.has('ArrowRight')||keys.has('KeyD'))-Number(keys.has('ArrowLeft')||keys.has('KeyA'))+padMove.x,-1,1);
@@ -3945,6 +4064,7 @@ function updatePrecisionFlight(dt){
  const high=Math.min(...edges.map(point=>point.bottom))-24;
  const safeY=clamp(player.y,low,high);
  if(player.y!==safeY){
+  flight.touched=true;
   const struckY=player.y<low?low-24:high+24;
   player.y=safeY;
   if(player.inv<=0){
@@ -3956,6 +4076,9 @@ function updatePrecisionFlight(dt){
  if(flight.elapsed>=precisionDuration&&state==='playing'){
   precisionFlight=null;
   player.inv=Math.max(player.inv,.8);
+  if(!flight.touched&&heartsAfterHealing(1)>hearts){
+   heal(1);notice=2;noticeText='PRÄZISIONSFLUG · HERZ REGENERIERT';sound('heal');
+  }
   keepPilotInFlight(0);updatePfohlenMotion(0,true);
  }
 }
@@ -4033,7 +4156,7 @@ function updateGameplay(dt){
  for(let i=0,count=bullets.length;i<count;i++){
   const b=bullets[i];
   const previousX=b.x,previousY=b.y;
-  recordProjectileTrail(b,dt,.025,7);
+  if(!b.foalId)recordProjectileTrail(b,dt,.025,7);
   b.age=(b.age||0)+dt;b.life=(b.life===undefined?4:b.life)-dt;
   const orbiting=b.orbit&&b.age<b.orbit;
   if(orbiting){
@@ -4057,6 +4180,7 @@ function updateGameplay(dt){
   if(b.wave){b.w+=dt*38;b.h+=dt*(b.charged?105:65)}
   if(b.vortex){b.pulse-=dt;if(b.pulse<=0){b.pulse=.3;b.hit.clear()}for(const e of enemies)if(e.hp>0&&Math.hypot(e.x-b.x,e.y-b.y)<b.vortex){e.x+=(b.x-e.x)*dt*.3;e.y+=(b.y-e.y)*dt*.7}}
   if(!orbiting){b.x+=b.vx*dt;b.y+=b.vy*dt}
+  if(b.foalWave)b.y+=b.foalWave*(Math.sin(b.age*17)-Math.sin((b.age-dt)*17));
   if(b.phoenix){b.baseY+=b.vy*dt;b.y=b.baseY+Math.sin(b.age*9+b.phase)*22}
   if(b.snakeRank){
    const phase=b.age*8,start=b.age-dt;
@@ -4121,8 +4245,8 @@ function updateGameplay(dt){
  for(const e of enemies){
   e.age+=dt;e.shatterCooldown=Math.max(0,(e.shatterCooldown||0)-dt);e.flash=Math.max(0,e.flash-dt);e.slowTime=Math.max(0,(e.slowTime||0)-dt);if(e.slowTime<=0)e.slow=0;
   if(e.burnLife>0&&e.hp>0){e.burnLife-=dt;e.metaLastDamage=e.burnDps*dt;e.hp-=e.metaLastDamage;eruptElement('fire',e);if(e.hp<=0)death(e)}
-  if(e.hp>0&&e.pfohlenEmberUntil>runTime){
-   const elapsed=Math.min(dt,e.pfohlenEmberUntil-runTime);
+  if(e.hp>0&&e.pfohlenEmberUntil>previousRunTime){
+   const elapsed=Math.min(dt,e.pfohlenEmberUntil-previousRunTime);
    e.metaLastDamage=e.pfohlenEmberDps*elapsed;e.hp-=e.metaLastDamage;
    eruptElement('fire',e);if(e.hp<=0)death(e);
   }
@@ -4163,9 +4287,11 @@ function updateGameplay(dt){
    e.salvage=Math.hypot(player.x-e.x,player.y-e.y)<78?(e.salvage||0)+dt:0;
    if(e.salvage>=2){e.salvaged=true;player.scrap=true;notice=2;noticeText='BAUTEIL · NÄCHSTE PATRONE +50 %'}
   }
-  const contact=hit(player,e,8)||attackPhase==='dash'&&sweptEnemyContact(e,oldX,oldY,playerX,playerY);
+  const contact=hit(player,e,pilotHitInset)||attackPhase==='dash'&&sweptEnemyContact(e,oldX,oldY,playerX,playerY);
   if(attackPhase==='dash')updateBazaarChallenge(e,oldX,oldY,contact);
-  if(contact){
+  const newContact=contact&&!e.touchingPilot;
+  e.touchingPilot=contact;
+  if(newContact){
    hurt('contact',e.x,e.y);
    if(state!=='playing')return;
   }
@@ -4213,7 +4339,7 @@ function updateGameplay(dt){
   }
   else if(s.life>0&&owns('V2-13')&&player.metaGuardCooldown<=0&&Math.hypot(s.x-player.x,s.y-player.y)<55){s.life=0;showProtection('TALENTWACHE');player.metaGuardCooldown=(owns('V2-16')?9.99:16.67)*(owns('V2-23')?.25:1);impact(s.x,s.y,'#aeeaff',12);sound('block')}
   else if(s.life>0&&player.podCooldown<=0&&hit(pod,s)){s.life=0;showProtection('SCHUTZKAPSEL');player.guardFlash=.16;player.podCooldown=podReload();impact(pod.x,pod.y,'#aeeaff',12);addRage(10,'blockRage');sound('block')}
-  else if(s.life>0&&hit(player,s)){
+  else if(s.life>0&&hit(player,s,pilotHitInset)){
    s.life=0;
    hurt('projectile',s.originX??(s.x-s.vx*.05),s.y-s.vy*.05,s);
    if(state!=='playing')return;
@@ -4416,7 +4542,7 @@ function renderPrecisionFlight(){
  PfertArt.background(c,scene,elapsed,0,1);
  PfertArt.terrain(c,scene,precisionPoints(profile,travel,0,W),travel,0);
  drawPfohlen();
- PfertArt.horse(c,player,elapsed,chargeLimit());
+ PfertArt.horse(c,player,elapsed,chargeLimit(),!!reducedMotion?.matches);
  c.restore();
 }
 function render(still=false){
@@ -4478,7 +4604,7 @@ function render(still=false){
  for(const d of deaths)PfertArt.death(c,d,levelIndex);
  for(const drop of gearDrops)if(!drop.returning)drawGearDrop(drop);
  for(const b of bullets){
-  if(b.foalId){drawPfohlenShot(b);continue}
+  if(b.foalId){PfertRanchArt.drawFlightShot(c,b);continue}
   PfertArt.trail(c,b);
   if(b.style==='rocket')drawRocket(b.x,b.y,Math.atan2(b.vy,b.vx),true);
   else PfertArt.bullet(c,b);
@@ -4508,7 +4634,7 @@ function render(still=false){
    PfertArt.starGate(c,gate,i,i===starRoute.index,runTime,next?Math.sign(next.y-gate.y):0);
   }
  }
- PfertArt.horse(c,player||{x:140,y:300,effects:[],charge:0},now,player?chargeLimit():1.5);
+ PfertArt.horse(c,player||{x:140,y:300,effects:[],charge:0},now,player?chargeLimit():1.5,!!reducedMotion?.matches);
  if(player&&state==='playing'){
   const extra=owns('V2-13');
   const mask=Number(player.effects[2]>0)|
@@ -4528,7 +4654,7 @@ function drawFlightHud(){
  if(player&&(state==='playing'||state==='upgrade'||state==='transition'||state==='paused')){
   if(flash>0&&!reducedMotion?.matches)drawDamageFrame();
   const weapon=activeWeapon();
-  PfertArt.hud(c,{hearts,score,t,runTime,secret,secretType,secretTime,player,boss,arcadeFire,weapon,cartridges,wine:wineStatus(weapon),weaponNames,level,xp,xpNeeded,upgrades,build:collectedCards(),combo,comboRemaining:comboTime/comboWindow,threat,maxHearts:maxHearts(),talentPoints:metaTimePoints+metaBosses});
+  PfertArt.hud(c,{hearts,score,t,runTime,secret,secretType,secretTime,player,boss,arcadeFire,weapon,cartridges,wine:wineStatus(weapon),weaponNames,level,xp,xpNeeded,upgrades,build:collectedCards(),combo,comboRemaining:comboTime/comboWindow,flightBonus:numberLabel.format(runScale('damage')),maxHearts:maxHearts(),talentPoints:metaTimePoints+metaBosses});
   if(ranchCollectedEgg)PfertRanchArt.collectedBadge(c,ranchCollectedEgg);
  }
 }

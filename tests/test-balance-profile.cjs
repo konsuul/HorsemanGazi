@@ -8,8 +8,14 @@ const gameTests=fs.readFileSync(path.join(directory,'test-game.cjs'),'utf8');
 const harnessEnd=gameTests.indexOf('for(let i=0;i<17;i++)');
 assert.ok(harnessEnd>0,'Spieltest-Hülle ist vorhanden');
 const harness=gameTests.slice(0,harnessEnd).replace(
+ 'const source=fs.readFileSync',
+ "for(const script of ['ranch','pfohlen-combat','ranch-art'])vm.runInContext(fs.readFileSync(__dirname+'/../Pfert/'+script+'.js','utf8'),sandbox);\nconst source=fs.readFileSync"
+).replace(
  'shouldSpawnPickup,damagePart,art:PfertArt,',
- 'activeWeapon,nextBossAttack,encounterThreat,startRuhrBoss,setBossCount:value=>bossCount=value,setThreat:value=>threat=value,setSecret:type=>{secret=true;secretType=type},shouldSpawnPickup,damagePart,art:PfertArt,'
+ 'activeWeapon,nextBossAttack,encounterThreat,startRuhrBoss,continueEncore,runScale,precisionPoints,precisionSpeed,flightEdges,damage,setBossCount:value=>bossCount=value,setThreat:value=>threat=value,setSecret:type=>{secret=true;secretType=type},seedCompanions:count=>{pfohlenRun=pfohlenCombat.create(Array.from({length:count},(_,i)=>({id:i+1,palette:i,pattern:i})));updatePfohlenMotion(0,true)},shouldSpawnPickup,damagePart,art:PfertArt,'
+).replace(
+ 'flashes,threat}',
+ 'flashes,threat,arcadeFire,precisionFlight,starCave,gearDrops}'
 );
 const {game,seed,press}=new Function('require','__dirname',harness+`
  return {
@@ -174,9 +180,150 @@ function pressureTrial(name,cards){
   damagePerSecond:round(targets.reduce((sum,target)=>sum+target.max-target.hp,0)/10)};
 }
 
+function longFlightTarget(state,bossSpeed){
+ const {player,boss,arcadeFire,precisionFlight,starCave}=state;
+ if(precisionFlight){
+  const sections=game.precisionPoints(precisionFlight.profile,(precisionFlight.elapsed+.22)*game.precisionSpeed,player.x-28,player.x+28);
+  return {x:player.x,y:(Math.max(...sections.map(section=>section.top))+Math.min(...sections.map(section=>section.bottom)))/2};
+ }
+ const weakPoint=boss?.parts.filter(part=>part.hp>0).sort((a,b)=>a.hp-b.hp)[0];
+ const quarry=state.enemies.find(enemy=>enemy.hp>0&&!enemy.blocker&&enemy.x>player.x+55&&enemy.x<980);
+ const preferred=weakPoint?boss.y+weakPoint.aim[1]+bossSpeed*.30:quarry?.y??260;
+ const shots=state.shots.filter(shot=>shot.life>0&&Math.abs(shot.x-player.x)<330);
+ const nearby=state.enemies.filter(enemy=>enemy.hp>0&&Math.abs(enemy.x-player.x)<420);
+ const loot=state.gearDrops.filter(item=>!item.returning&&item.life>0);
+ const pickups=[...state.orbs,...state.pickups,...loot].filter(item=>Math.abs(item.x-player.x)<380);
+ const xOptions=[220,325,430,535,630];
+ if(arcadeFire?.axis==='x')xOptions.push(arcadeFire.center);
+ let best={x:player.x,y:player.y,value:-Infinity};
+ for(const x of xOptions){
+  const edges=game.flightEdges(x),top=Math.max(84,edges.top+24),bottom=edges.bottom-24;
+  for(let y=top;y<=bottom;y+=14){
+   if(starCave?.lane&&Math.abs(y-(starCave.lane==='lower'?420:178))>72)continue;
+   let value=-Math.abs(y-preferred)*(boss?.25:.12)-Math.hypot(player.x-x,player.y-y)*.07-Math.abs(x-365)*.04;
+   if(state.golden&&Math.abs(y-state.golden.y)<75)value-=110;
+   if(arcadeFire){
+    const vertical=arcadeFire.axis==='x',gap=Math.abs((vertical?x:y)-arcadeFire.center);
+    if(gap>arcadeFire.halfGap-(vertical?38:29))value-=280;
+   }
+   if(boss&&x>boss.x-185&&Math.abs(y-boss.y)<125)value-=260;
+   if(boss?.strike&&x>boss.strike.toX-45&&x<boss.strike.fromX&&Math.abs(y-boss.y)<90)value-=320;
+   for(const enemy of nearby){
+    const vx=enemy.flight?.phase==='dash'?enemy.flight.vx:enemy.rear?enemy.speed:-enemy.speed;
+    const vy=enemy.flight?.phase==='dash'?enemy.flight.vy:enemy.entryDrift||0;
+    for(const lead of [.1,.35,.64]){
+     if(Math.abs(x-enemy.x-vx*lead)<enemy.w/2+40&&Math.abs(y-enemy.y-vy*lead)<enemy.h/2+28){value-=145;break}
+    }
+   }
+   for(const shot of shots){
+    if(shot.kind==='pulse'){
+     if(Math.abs(x-shot.x)<shot.w/2+30&&Math.abs(y-shot.y)<shot.h/2+30)value-=125;
+     continue;
+    }
+    const arrival=(x-shot.x)/(shot.vx||1);
+    if(arrival<-.09||arrival>.68)continue;
+    const predicted=shot.y+shot.vy*arrival+(shot.gravity||0)*arrival**2/2;
+    value-=Math.max(0,shot.h/2+25-Math.abs(y-predicted))*(1.9-arrival);
+   }
+   for(const item of pickups){
+    const distance=Math.hypot(item.x-x,item.y-y);
+    const weight=item.i===5&&state.hearts<5?68:loot.includes(item)?55:item.value?Math.min(15,5+item.value*2):30;
+    value+=Math.max(0,1-distance/(item.i===5?125:100))*weight;
+   }
+   if(value>best.value)best={x,y,value};
+  }
+ }
+ return best;
+}
+
+function longTrial(start,companions){
+ seed(start);
+ game.reset();
+ game.seedCompanions(companions);
+ const checkpoints=[],clears=[],hitSources={},cardCounts={pfert:0,foal:0,duo:0};
+ let next=600,elapsed=0,precision=0,firstCard=null,firstBoss=null,flightTarget={x:320,y:270},bossSpeed=0;
+ for(let i=0;i<55200;i++){
+  const state=game.get(),{player,boss}=state;
+  if(state.state==='over')break;
+  if(state.state==='encore'){
+   if(player.victoryBoss===8)break;
+   game.continueEncore();
+  }
+  if(state.state==='upgrade'){
+   firstCard??=state.t;
+   const priorities=['damage','seekShot','multiShot','pierce','fanShot','frost','guard','magnet','crust','siege','duet','mark','cadence'];
+   if(companions&&cardCounts.foal+cardCounts.duo<state.level/4)priorities.splice(3,0,'duet','crust','horseshoe','mark','fan','frost','signal');
+   if(state.hearts<=3)priorities.unshift('healing');
+   const preferred=priorities.map(id=>state.choices.findIndex(card=>card.id===id)).find(index=>index!==-1)??0;
+   const card=state.choices[preferred];
+   cardCounts[card.duo?'duo':card.foalId?'foal':'pfert']++;
+   game.chooseCard(preferred);
+   continue;
+  }
+  if(i%3===0)flightTarget=longFlightTarget(state,bossSpeed);
+  steer(player,flightTarget.y);
+  game.keys.delete('ArrowLeft');game.keys.delete('ArrowRight');
+  if(player.x>flightTarget.x+6)game.keys.add('ArrowLeft');
+  if(player.x<flightTarget.x-6)game.keys.add('ArrowRight');
+  const bossAhead=state.nextBoss-state.t<18;
+  if(player.rage>=100&&(state.hearts<=2||boss?.age>4||!boss&&!bossAhead&&state.hearts<5))game.activateRage();
+  if(i%14===0&&boss&&game.activeWeapon()>=0&&Math.abs(player.y-flightTarget.y)<12)press('Space');
+  if(boss&&firstBoss===null)firstBoss=state.t;
+  const lastBossY=boss?.y,wasAlive=boss?.hp>0;
+  game.update(.05);
+  elapsed+=.05;
+  if(state.precisionFlight)precision+=.05;
+  const after=game.get();
+  if(boss){
+   bossSpeed=.85*bossSpeed+.15*(boss.y-lastBossY)/.05;
+   if(wasAlive&&boss.hp<=0)clears.push({id:boss.i,seconds:round(elapsed),time:round(after.t),age:round(boss.age)});
+  }else bossSpeed=0;
+  if(after.hearts<state.hearts){
+   const source=player.lastDamage?.source??'unknown';
+   hitSources[source]=(hitSources[source]||0)+1;
+  }
+  if(after.t>=next){
+   checkpoints.push({time:next,elapsed:round(elapsed),level:after.level,hearts:after.hearts,score:after.score});
+   next+=300;
+  }
+ }
+ const state=game.get();
+ return {start,companions,state:state.state,elapsed:round(elapsed),main:round(state.t),precision:round(precision),
+  firstCard:round(firstCard??0),firstBoss:round(firstBoss??0),level:state.level,hearts:state.hearts,score:state.score,clears,checkpoints,cardCounts,hitSources};
+}
+
+if(process.argv.includes('--long-run')){
+ const runs=[[291,0],[731,0],[291,3],[731,3]].map(([start,count])=>longTrial(start,count));
+ for(const run of runs){
+  console.log(JSON.stringify(run));
+  assert.ok(run.elapsed>=30*60&&run.checkpoints.length>=4,'mindestens 30 Minuten Flug einschließlich Passagen und Abstechern');
+  assert.ok(run.precision>=8*30&&run.firstCard>0&&run.firstCard<80,'mehrere Präzisionsflüge und zügiger Karteneinstieg');
+  assert.ok(run.clears.some(boss=>boss.id===2),'Arcade-Teil muss in der Simulation spielbar bleiben');
+ }
+ for(const count of [0,3]){
+  assert.ok(runs.some(run=>run.companions===count&&run.state==='encore'&&run.clears.at(-1)?.id===8&&
+   run.elapsed<=42*60),`Gezeitenwerft mit ${count} Begleitern erreichbar`);
+ }
+ assert.ok(runs.filter(run=>run.companions).every(run=>run.cardCounts.foal>0&&run.cardCounts.duo>0));
+ process.exit(0);
+}
+
 assert.equal(game.encounterThreat(180,{healing:2,agility:2,magnet:2,guard:2},false),game.encounterThreat(180,{},false));
 assert.ok(game.encounterThreat(180,{damage:4},false)>game.encounterThreat(180,{},false));
 assert.ok(game.encounterThreat(180,{fork:1},false)>game.encounterThreat(180,{damage:1},false));
+assert.equal(game.runScale('damage',15),1);
+assert.equal(game.runScale('damage',42*60),7.5);
+for(const [time,damage,enemy,boss] of [[0,1,1,1],[300,1.42,1.30,1.10],[900,3.10,2.11,1.40],[1800,5.60,3.80,2.92],[2400,7.50,5.10,4.20]]){
+ game.reset();
+ game.setTime(time);
+ for(const [stat,expected] of [['damage',damage],['enemy',enemy],['boss',boss]])assert.equal(game.runScale(stat),expected);
+ assert.ok(Math.abs(game.damage(1,false)-.8625*damage)<1e-10);
+ seed(731);
+ const regular=game.enemy(3).hp;
+ game.setThreat(3.8);game.get().upgrades.damage=5;
+ seed(731);
+ assert.equal(game.enemy(3).hp,regular,'starke Karten erhöhen keine normalen Gegner-HP');
+}
 const openings=[opening('sofort'),opening('aufsparen')];
 const bosses=[1,2].flatMap(id=>['frisch','typisch','stark'].map(build=>bossTrial(id,build)));
 const pressure=[
@@ -187,6 +334,10 @@ const pressure=[
 ].map(([name,cards])=>pressureTrial(name,cards));
 assert.ok(openings.every(run=>run.firstCard!==null&&run.firstCard<90&&run.collectedOrbs>0));
 assert.ok(bosses.every(run=>run.seconds>0&&run.reachable>0&&run.reachable<=run.seconds));
+for(const boss of bosses){
+ assert.equal(boss.released.split(', ').length,2,'beide Spezialmuster werden ausgespielt');
+ if(boss.build!=='frisch')assert.equal(boss.result,'Sieg','ausgebildete Builds können beide Bosse besiegen');
+}
 console.log('Erste Karte, XP, Orbs, Wein und Käserausch');
 console.log(JSON.stringify(openings,null,2));
 console.log('Bosszeiten und gemessene Zeit auf Segmenthöhe');

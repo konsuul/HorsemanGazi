@@ -8,7 +8,7 @@ Unter goldenen Kuppeln zieht etwas seine Kreise, das besser nie hätte fliegen l
 
 Vor der Skillwahl schaltet **C / X** den freiwilligen Käsezettel um. Wer 120 Sekunden ohne Wein übersteht, bekommt eine Explosion aus acht EP-Orbs, die zum Pfert zurückfliegen und ungefähr eine Stufe bringen. Wer den ersten Boss mit mindestens vier Herzen besiegt, erhält das **Geschirr des Wolkenbrechers**. Beim Tragen erhöht es die automatische Feuerrate um 15 % und den Schaden an Bosssegmenten um 12 %. Der Fund wartet bis zum Einsammeln und bleibt für diese Runde nutzbar.
 
-Nach dem letzten Herz zeigt **L / Y** die Trefferlupe. Klick, Esc oder B führen zum Ergebnis zurück. Nach dem ersten Pascha-Sieg wählt man den Abspann oder spielt mit demselben Build die Zugabe.
+Nach dem letzten Herz zeigt **L / Y** die Trefferlupe. Klick, Esc oder B führen zum Ergebnis zurück. Nach dem ersten Pascha-Sieg wählst du den Abspann oder spielst mit demselben Build die Zugabe. Die Gezeitenwerft erscheint bei 31:00 Hauptspielzeit. Nach dem Sieg kannst du die Zugabe werten oder weiterfliegen.
 
 - [Verbindliche Eingabesteuerung für neue Features](ARCHITEKTUR.md#verbindliche-eingabesteuerung)
 - [Spielarchitektur](ARCHITEKTUR.md) mit Spielablauf, Berechnungen und Einstiegspunkten im Code
@@ -97,9 +97,9 @@ Mit Sprungkruste prallen der Standardschuss und seine Kartenkopien ab. Nur der H
 - **Echokammer** (Doppelter Boden): jeder vierte Angriff erzeugt schwächere Kopien der echten Geschosse oder Laser.
 - **Mondschmelze** (Wachsamer Mond): Ladeangriffe erschaffen zwei zusätzliche Orbitgeschosse.
 
-Käsereifung multipliziert den Schaden je Rang mit 1,12. Die Boni wirken zusammen; der Angriffsdruck reagiert zeitversetzt auf starke Synergie-Builds. Treffer-, Klang-, Partikel- und Projektillimits halten die Darstellung begrenzt.
+Käsereifung multipliziert den Schaden je Rang mit 1,24. Der Flugbonus in der Anzeige wächst mit der Hauptspielzeit. Er verstärkt den Grundschaden, auf den Karten, Ausrüstung und Talente aufbauen. Normale Gegner und Bosse haben eigene Lebenskurven. Bei niedrigen Herzen kannst du in der Kartenauswahl Heilung wählen oder unterwegs Traubenmost auffangen.
 
-Bei 1:34 beginnt der erste 30-sekündige Präzisionsflug. Jeweils nach drei weiteren Hauptspielminuten ist der nächste fällig. Die Strecken wechseln zwischen Hafenslalom, Steigflug in Etappen, Sturzflug mit Abfangen und tiefen sowie hohen Etagen. Laufende Sonderbegegnungen haben Vorrang. Nach jedem Korridor setzt die Hauptrunde mit ihren Begegnungen und Funden fort.
+Bei 1:34 beginnt der erste 30-sekündige Präzisionsflug. Jeweils nach drei weiteren Hauptspielminuten ist der nächste fällig. Die Strecken wechseln zwischen Hafenslalom, Steigflug in Etappen, Sturzflug mit Abfangen und tiefen sowie hohen Etagen. Laufende Sonderbegegnungen haben Vorrang. Eine Passage ohne Wandkontakt füllt ein Herz auf. Danach setzt der Hauptflug mit seinen Begegnungen und Funden fort.
 
 Im Hauptspiel erscheint außerhalb von Bosskämpfen alle 45 bis 65 Sekunden eines von drei Power-ups. Alle drei kommen pro Durchgang in gemischter Reihenfolge vor.
 
@@ -164,6 +164,8 @@ In der Basarformation führen Bannerbänder von beiden Wachen zum Anführer. Mit
 Ab 4:04 öffnet sich die Basar-Höhlengabel. Wähle vor der Felsspitze. Oben wartet Traubenmost vor dem regulären Basar-Boss. Unten bringen drei Siegel EP und Ausrüstung. Die Mittelwand trennt die Gänge nach dem Einflug.
 
 Im regulären Abenteuer verrät ein goldener Pixelschein einen seltenen Gegner, der innerhalb der ersten 15 Minuten ein Ei trägt. Schieße ihn ab und flieg zum liegen gebliebenen Ei. Es landet direkt in der Ranch. Ein Ei mit Haken in der oberen Leiste bestätigt den Fund. Pro Run kannst du höchstens ein Ei aufsammeln. Jedes Ei braucht ab seinem Fund 20 Minuten Flugzeit und 5.000.000 erspielte Punkte. Die beiden Balken unter der Weide zeigen, wie viel jeweils noch fehlt. Eier und Fortschritt werden über Runs hinweg gespeichert. Sobald ein Ei wiederholt einen Riss zeigt, klicke dreimal darauf oder bestätige seinen Listeneintrag dreimal. Das Pfohlen läuft danach in der Ranch herum.
+
+Wähle vor dem Start bis zu drei geschlüpfte Pfohlen auf der Ranch. Ihre Schüsse übernehmen Fellfarbe und Muster. An der kleineren Karte erkennst du eine Verbesserung nur für das genannte Pfohlen. Duokarten nennen Pfert und seinen Partner. Sie können zum Beispiel einen gemeinsamen Treffer verstärken oder gegnerische Flugspuren aufteilen.
 
 ## Die mechanische Karawane
 

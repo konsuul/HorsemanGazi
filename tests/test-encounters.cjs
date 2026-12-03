@@ -163,6 +163,21 @@ function testEnemyFlights(){
  assert.equal(fieldLabels.length,0,'Auch nach der Auflösung bleibt die Formation ohne Text');
  const marks=enemies.filter(e=>e.chain);
  assert.equal(marks.filter(e=>e.leader).length,1);
+ const before=orbs.length,points=score;
+ leader.hp=0;death(leader);
+ assert.equal(orbs.length-before,4,'der Anführer gibt seinen Orb und drei normale Eskorte-Orbs');
+ assert.equal(orbs.slice(before).filter(orb=>orb.value===1).length,3);
+ assert.ok(score-points>=250);
+
+ fresh(207);levelIndex=1;
+ updateFormation(206.95);t=formation.releaseAt;updateFormation(t-.05);
+ for(const [index,member] of enemies.entries()){
+  member.x=450+index*20;
+  assert.ok(member.hp>0);
+ }
+ player.rage=100;
+ assert.ok(activateRage());
+ assert.equal(orbs.length,3,'ein gemeinsamer Käserausch-Abschuss liefert nur die normalen Gegner-Orbs');
 }
 function testEnemySpawns(){
  const originalRandom=Math.random;
@@ -714,24 +729,24 @@ for(const [phase,baseInterval] of [[1,2.5],[2,2.3]]){
  assert.ok(Math.abs(boss.fire*(1+threat*.12)*1.5-baseInterval)<1e-9);
 }
 testBossAttacks();
-for(const pressure of [0,1])for(const [index,id,baseHp] of [
- [0,0,90],[1,1,105],[2,2,120],[3,3,135],[4,4,150],
- [5,7,195],[6,8,210],[0,5,120],[0,6,155]
+for(const [time,scale] of [[0,1],[900,1.4],[2100,3.55]])for(const [index,id,baseHp] of [
+ [0,0,90*.35],[1,1,105*.44],[2,2,120*.52],[3,3,135*.75],[4,4,150*.8],
+ [5,7,195],[6,8,210],[0,5,104],[0,6,155*.30]
 ]){
- setup(0,index);
- game.setThreat(pressure);
+ setup(time,index);
+ game.setThreat(3.5);
  if(id===5||id===6){game.setRuhr(id===6?2:1);game.startRuhrBoss()}else game.startBoss();
  const {boss}=game.state();
  assert.equal(boss.i,id);
  const weight=boss.parts.reduce((sum,part)=>sum+(part.weight||1),0);
- const hpPool=baseHp*(1+pressure*(id===5||id===6?.33:.3))*11.25*({0:.35,1:.39,6:.155}[id]||1);
+ const hpPool=baseHp*scale*12.5*.9;
  for(const part of boss.parts){
   const segmentHp=Math.ceil(hpPool*(part.weight||1)/weight)*1.2*2;
   assert.ok(Math.abs(part.hp-segmentHp*(id===5?.6:1))<1e-9);
  }
  assert.equal(boss.hp,boss.parts.reduce((sum,part)=>sum+part.hp,0));
 }
-console.log('OK: Basis- und Bedrohungs-Lebenspunkte aller neun Bosse, inklusive 40 % Reduktion beim Schalke-Fan.');
+console.log('OK: Lebenspunkte aller neun Bosse bei 0, 15 und 35 Hauptspielminuten, unabhängig vom Angriffsdruck.');
 if(process.argv.includes('--boss-attacks'))process.exit(0);
 
 setup(67.99);
