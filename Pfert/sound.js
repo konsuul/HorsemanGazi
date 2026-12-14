@@ -174,6 +174,7 @@ const PfertSound=(()=>{
    tone(p[0],p[1]*v,p[2]*v,length,p[4],now,pan,1800);
    // Body and transient are deliberately different for each weapon family.
    const body=shotBodies[style]||150;
+   if(o.charged&&style!=='normal')tone('sine',body*3,body*4.5,length,.018,now+.04,pan,2200);
    tone('triangle',body*v,body*.48,length*1.15,.025,now,pan,1100);
    const n=(d,vol,cut,delay=0)=>noise(d,vol,now+delay,cut,pan);
    const t=(wave,from,to,d,vol,delay=0,offset=0)=>tone(wave,from*v,to*v,d,vol,now+delay,Math.max(-.8,Math.min(.8,pan+offset)),2600);

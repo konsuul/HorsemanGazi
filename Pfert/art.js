@@ -2165,14 +2165,14 @@ const PfertArt = (() => {
  }
  function spark(ctx,p){const f=Math.max(0,p.life/p.maxLife),x=Math.round(p.x),y=Math.round(p.y),size=Math.max(1,Math.round(p.size*f));ctx.save();ctx.globalAlpha=f;ctx.strokeStyle=p.col;ctx.lineWidth=Math.max(1,size*.65);ctx.beginPath();ctx.moveTo(x-Math.round(p.vx*.022),y-Math.round(p.vy*.022));ctx.lineTo(x,y);ctx.stroke();ctx.fillStyle=p.col;ctx.fillRect(x,y,size,size);if(f>.55&&size>2){ctx.fillStyle='#fff6df';ctx.fillRect(x,y,1,1)}ctx.restore()}
  const projectileFrames=['normal','red','white','rose','speed','prism','saw','chain','orbit','mortar','wave','frost','vortex','phoenix','echo','satellite'];
- function paintProjectile(ctx,b,age){
+ function paintProjectile(ctx,b,age,limit=Infinity){
   const sheet=typeof PfertAssets==='undefined'?null:PfertAssets.get('projectiles');
   const frame=projectileFrames.indexOf(b.style);
   if(!sheet||frame<0)return false;
   const column=frame%4,row=Math.floor(frame/4);
   const left=Math.round(column*sheet.width/4),top=Math.round(row*sheet.height/4);
   const right=Math.round((column+1)*sheet.width/4),bottom=Math.round((row+1)*sheet.height/4);
-  const size=2*Math.max(14,Math.round(b.w*1.575));
+  const size=Math.min(limit,2*Math.max(14,Math.round(b.w*1.575)));
   ctx.save();
   ctx.imageSmoothingEnabled=false;
   if(b.style==='saw'||b.style==='vortex')ctx.rotate(age*(b.style==='saw'?12:4));
@@ -2697,5 +2697,5 @@ const PfertArt = (() => {
   }
   ctx.restore();
  }
- return {background,terrain,caveFork,bazaarMarker,enemy,horse,boss,bossStrikeWarning,bossHazards,arcadeField,arcadeRails,segmentFracture,gearMedallion,fieldPickup,shieldDial,hitCue,starGate,experienceOrb,bullet,beam,focusBeam,hostile,ring,bottle,golden,death,hud,arc,flash,elementalBurst,trail,spark,bossLayout};
+ return {paintProjectile,background,terrain,caveFork,bazaarMarker,enemy,horse,boss,bossStrikeWarning,bossHazards,arcadeField,arcadeRails,segmentFracture,gearMedallion,fieldPickup,shieldDial,hitCue,starGate,experienceOrb,bullet,beam,focusBeam,hostile,ring,bottle,golden,death,hud,arc,flash,elementalBurst,trail,spark,bossLayout};
 })();

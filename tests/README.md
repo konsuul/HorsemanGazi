@@ -2,6 +2,10 @@
 
 [Spielanleitung und Entwicklungsdokumentation](../Entwicklung/README.md)
 
+## Pfert 2.0
+
+Mit `node tests/test-pfert2.cjs` die 30 Angriffe, vier Pflichtpassagen, Rückkehr mit unveränderter Weinzeit, Spezialabklingzeit, Zeitablauf und sieben Finalschwellen prüfen. Die Zielpositionen werden für diese isolierte Regelprüfung direkt gesetzt. Der Langlauf in `node tests/test-balance-profile.cjs --long-run` verwendet Bewegungsbefehle. Mit `node tests/test-balance-profile.cjs --boss-team` die neun Einzelkämpfe und ihre Dauer vergleichen.
+
 ## Prüfung
 
 GitHub Actions führt die Prüfungen vom Projektstamm aus.

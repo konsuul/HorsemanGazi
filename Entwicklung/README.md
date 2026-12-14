@@ -28,6 +28,19 @@ Nach dem letzten Herz zeigt **L / Y** die Trefferlupe. Klick, Esc oder B führen
 - Türkis gerahmte Flaschen mit Pluszeichen sind Powerups. Rot umrandete, hohle Projektile sind gefährlich. Getroffene Gegner blitzen weiß auf.
 - Noch nicht eingesammelte Flaschen setzen während des Bosskampfs aus. Sie erscheinen nach dem Sieg wieder, bei geheimen Bossen beim Rückwechsel ins Hauptspiel.
 
+## Pfert 2.0 im Entwicklungsbranch
+
+Im Pausenmenü wählst du unter **Effekte** zwischen Klassisch, Verbessert und Spektakulär. Die Einstellung bleibt im Browser gespeichert. Bei vielen gleichzeitigen Angriffen wechselt das Spiel zu kompakteren Sprites. Unter reduzierter Bewegung entfallen zusätzliche Partikel und Hintergrundbewegungen.
+
+Der Sommelier leiht dir den Prüfungswein. Bewege dich auf Zielhöhe, das Pfert feuert automatisch. Leertaste oder A verstärkt den Schuss alle drei Sekunden. Deine vorherige Weinzeit pausiert. Bei Erfolg erhältst du ein Viertel der benötigten Stufen-EP und eine Flasche. Bei Zeitablauf verlierst du ein Herz.
+
+- **Malbec** verbindet drei Dreiergruppen. Triff jeweils das mittlere Ziel.
+- **Hafenschleuse** folgt nach dem Sultan. Halte den ganzen Körper zwischen den farbigen Mauerkanten.
+- **Cabernet** zieht zwei Trauben pro Gruppe in die Mitte. Bleibe für mehrere Treffer auf Zielhöhe.
+- **Burgunder** verlangt fünf Treffer auf bewegliche Ziele. Weiche den Fässern aus.
+
+Bei 15 % Restenergie kündigt jeder der sieben Hauptbosse sein Finale an. Verlasse die gestrichelten Flächen, bevor die Linien durchgezogen werden. Die beiden Ruhrpott-Kämpfe behalten ihre bisherigen Phasen.
+
 ## Basisskills und Builds
 
 Gewertete Ergebnisse zeigen die bisherige Bestlaufzeit des Basisskills. Arcade und Zugabe haben eigene Bestzeiten.

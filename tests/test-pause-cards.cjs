@@ -56,7 +56,7 @@ press('KeyN');assert.equal(dom.music.paused,true);
 press('KeyN');assert.equal(dom.music.paused,false);
 press('Escape');press('Escape');
 assert.equal(Number(volume.value),58);
-poll();pressPad(12);
+poll();pressPad(12);assert.equal(focused.id,'fx-level');pressPad(0);assert.equal(storage.get('pfert-fx'),'2');pressPad(12);
 assert.equal(focused,volume);
 pressPad(15);
 assert.equal(dom.music.volume,.63);

@@ -12,6 +12,8 @@ Der 16-Bit-Stil bleibt erhalten. Spezialeffekte dürfen ihn lokal durchbrechen. 
 
 Arbeitstitel, konkrete Muster, Zeiten, Belohnungen, Sound und Aufwand sind Entwürfe von Codex zur Spielabnahme. Die IDs mit Präfix R20 kennzeichnen Aufgaben, keine Patchversionen.
 
+**Lokaler Stand 2.0.0 auf docs/pfert-2-0-roadmap.** M1–M5 sind im Entwicklungsbranch implementiert. Für M6 bestanden die gezielten Node-Tests einschließlich test-pfert2, Boss-Team und Langlauf. Drei von vier Simulationen erreichten die letzte Zugabe. Der Dreierlauf mit Startwert 291 endete nach 960 Sekunden. Der lokale Chromium-Zeichentest mit allen 30 Angriffen und Käserausch ergab über 90 Bilder im Mittel rund 12,0 / 13,9 / 16,7 ms je Grafikstufe. Das ist keine garantierte Bildrate im Spiel. Das entpackte ZIP bestand den Start-, Pause- und Fortsetzungstest mit lokal bereitgestellten Dateien. GitHub-Prüfung, persönliche Grafikabnahme und Veröffentlichung bleiben offen. Die Einträge bleiben bis zur Bestätigung offen.
+
 ### M1 · Grundlage (10 %)
 
 ##### R20.01

@@ -15,7 +15,7 @@ const harness=gameTests.slice(0,harnessEnd).replace(
  'activeWeapon,nextBossAttack,encounterThreat,startRuhrBoss,continueEncore,runScale,precisionPoints,precisionSpeed,flightEdges,bossZoneHit,damage,baseSkills,setBossCount:value=>bossCount=value,setThreat:value=>threat=value,setSecret:type=>{secret=true;secretType=type},seedCompanions:count=>{pfohlenRun=pfohlenCombat.create(Array.from({length:count},(_,i)=>({id:i+1,palette:i,pattern:i})));updatePfohlenMotion(0,true)},shouldSpawnPickup,damagePart,art:PfertArt,'
 ).replace(
  'flashes,threat}',
- 'flashes,threat,arcadeFire,precisionFlight,starCave,gearDrops}'
+ 'flashes,threat,arcadeFire,precisionFlight,starCave,gearDrops,passage,lockColumn,passageTarget}'
 );
 const {game,seed,press}=new Function('require','__dirname',harness+`
  return {
@@ -192,6 +192,12 @@ function pressureTrial(name,cards){
 
 function longFlightTarget(state,bossSpeed){
  const {player,boss,arcadeFire,precisionFlight,starCave}=state;
+ if(state.passage){
+  const p=state.passage;
+  if(!p.wine){const col=state.lockColumn(p,170);return {x:135,y:(col.top+col.bottom)/2}}
+  const dodge=p.barrels.some(b=>b.x>80&&b.x<330&&Math.abs(b.y-player.y)<65);
+  return {x:135,y:dodge?(player.y<300?440:140):state.passageTarget(p)};
+ }
  if(precisionFlight){
   const sections=game.precisionPoints(precisionFlight.profile,(precisionFlight.elapsed+.22)*game.precisionSpeed,player.x-28,player.x+28);
   return {x:player.x,y:(Math.max(...sections.map(section=>section.top))+Math.min(...sections.map(section=>section.bottom)))/2};

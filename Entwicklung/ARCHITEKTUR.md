@@ -2,6 +2,16 @@
 
 Stand der Einzelspieler-Implementierung in Version 1.6.0. Die Formeln beziehen sich auf Spielzeit in Sekunden, Positionen in Canvas-Pixeln und intern ungerundete Schadenswerte. Die [Spielanleitung](README.md) beschreibt die Bedienung. Anforderungen und offene Balancefragen stehen in der [Roadmap](ROADMAP.md).
 
+## Änderungen für 2.0
+
+Die nachfolgenden Angaben zum Stand 1.6.0 gelten mit diesen Ergänzungen.
+
+- Die reguläre Hauptuhr stellt bei 530, 700, 1120 und 1410 Sekunden je eine Pflichtpassage in die Warteschlange. Der nächste freie Abschnitt ohne Boss, Geheimroute, Goldfund, Formation, Arkadenfeuer oder Präzisionsflug startet die dreisekündige Vorführung. Hauptzeit und Kampfzustand pausieren. Die Ranch läuft weiter.
+- Die Prüfungen verwenden eigene Geschosse und Ziele. Malbec verlangt drei Gruppen in 20 s, Cabernet drei Gruppen mit je fünf normalen Trefferwerten in 25 s und Burgunder fünf Ziele in 30 s. Automatikintervall 0,32 s, verstärkter Schuss alle 3 s mit größerer Toleranz und dreifachem Sog. Erfolg gibt 0,25 × xpNeeded und einen Wein als Fund. Zeitablauf kostet ein Herz. Rückkehr stellt Position, Kamera und Wein wieder her.
+- Die Schleuse dauert 35 s. Kollision und Zeichnung lesen dieselben acht Pixel breiten Spalten aus lockColumn. Die Prüfung umfasst die ganze Pfertbreite. Mauerkontakt verwendet den vorhandenen Präzisionsschaden.
+- Nach der zweiten Panzerphase begrenzt finalReady den Schaden bei sieben Bossen auf 15 % Restenergie. Erst die letzte aktive Welle hebt den Schutz auf. Die Warn- und Schadensflächen teilen die Zonendaten. finalComplete kennzeichnet den Abschluss unabhängig vom Zähler der zwei Panzerphasen.
+- Die Darstellung nutzt 0, 32 oder 64 wiederverwendbare Impulse, die lokale Einstellung pfert-fx und einen Detailwechsel oberhalb von 32 Projektilen (Strahlen zählen vierfach). Eine Änderung der Grafikstufe verändert weder Schaden noch Trefferflächen. Spielstände benötigen keine Migration.
+
 ## Einstiegspunkte
 
 | Datei | Verantwortung |
