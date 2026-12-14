@@ -4,6 +4,115 @@ Die Einträge nennen die Urheberschaft. Vorschläge sind keine Zusage zur Umsetz
 
 Jeder Punkt hat eine feste ID direkt über seinem Eintrag. IDs beim Ergänzen, Verschieben oder Erledigen nicht neu vergeben. Unterpunkte nutzen die Eltern-ID mit eigener Endnummer (z. B. `2.2.1`). Offene Anforderungen und Restprüfungen stehen beim zugehörigen Punkt oder unter einer stabilen Unter-ID. Fertige Umsetzungen werden im selben Änderungspaket abgehakt und mit ihrer Urheberschaft ins [Archiv](ROADMAP_done.md) verschoben.
 
+## Pfert 2.0 – Der Zorn des Bosporus
+
+**Releaseplanung von Konsuul und Codex auf Basis von 1.6.0.** Konsuul hat neue Effekte für alle 15 Weine, verpflichtende Weinprüfungen, die Hafenschleuse und neue Schlussphasen für alle sieben Hauptbosse festgelegt. Multiplayer bleibt vollständig außerhalb des Releases. Die zwei Ruhrpott-Bosse behalten ihre Phasen.
+
+Der 16-Bit-Stil bleibt erhalten. Spezialeffekte dürfen ihn lokal durchbrechen. Keine neuen Kamerafahrten, Erschütterungen oder flächigen Leuchteffekte. Bestehende Spielstände, Ranch, Talente, Pfohlen, Tastatur- und Controllersteuerung bleiben erhalten.
+
+Arbeitstitel, konkrete Muster, Zeiten, Belohnungen, Sound und Aufwand sind Entwürfe von Codex zur Spielabnahme. Die IDs mit Präfix R20 kennzeichnen Aufgaben, keine Patchversionen.
+
+### M1 · Grundlage (10 %)
+
+##### R20.01
+
+- [ ] Bildrate, Gegnerdichte und Schadensentwicklung erfassen. Referenzaufnahmen aller Weine und Bosse sichern und offene Abnahmen aus 1.6.0 berücksichtigen.
+
+##### R20.02
+
+- [ ] Gemeinsame Canvas-Effektverwaltung für wiederverwendbare Partikel, Sprites, Flugspuren, Druckwellen und lokale Verzerrungen aufbauen. Effektanzahl begrenzen und Darstellung von Trefferlogik trennen. Klassisch nutzt reine Pixelgrafik, Verbessert als Standard ergänzt lokale Lichtakzente und moderne Animationen, Spektakulär erhöht die Partikeldichte. Reduzierte Bewegung respektieren. Zuerst Cabernet, Burgunder und Malbec gemeinsam beurteilen und danach den Termin schätzen.
+
+### M2 · Weinmagie (30 %)
+
+##### R20.03
+
+- [ ] Für alle 30 Varianten Abschuss, Flug, Treffer und Nachwirkung ausarbeiten. Schaden zunächst unverändert lassen. Form und Bewegung müssen die Angriffe auch ohne Farbe unterscheiden.
+
+| Wein | Automatischer Angriff | Sonderangriff |
+|---|---|---|
+| Rotwein | Rotierende Glutkerne mit Funken | Feuerkomet mit Explosionsring |
+| Weißwein | Kristalliner Dreifachfächer | Fünf sich öffnende Eisklingen |
+| Rosé | Suchblüte mit Blütenwirbel und Schild | Drei aufblühende Rosen |
+| Portwein | Pulsierender Strahlkern | Breiter Strahl mit gegenläufigen Energiebändern |
+| Schaumwein | Zwei Nadeln mit Perlenketten | Durchdringende Nadeln mit platzenden Blasen |
+| Riesling | Rotierendes Prisma | Drei Prismen mit regenbogenfarbenen Splittern |
+| Merlot | Rotierendes Sägeblatt | Zwei Rückkehrklingen mit Funkenbögen |
+| Malbec | Sichtbare Sprünge von Ziel zu Ziel | Zeitlich gestaffelte Blitzkette |
+| Muskat | Zwei Monde mit Umlaufspuren | Drei große Monde mit sichtbaren Bahnen |
+| Sherry | Rauchender Sprengkörper | Drei Einschläge mit gestaffelten Druckwellen |
+| Madeira | Wachsende Schallringe | Breite Wellenfront mit lokaler Verzerrung |
+| Eiswein | Zwei Splitter mit Frostspuren | Fünffachfächer mit zerspringenden Eishüllen |
+| Cabernet | Rotierender Gravitationstrichter | Schwarzes Loch mit Akkretionsscheibe und eingesogenen Partikeln |
+| Tokaj | Gerade Gewitterlanze | Breiter Gewitterstrahl mit Seitenarmen |
+| Burgunder | Fliegender Feuerphönix | Drei versetzte Phönixe mit Federschweifen |
+
+##### R20.04
+
+- [ ] Treffer durch Glut und verkohlende Pixel, wachsende Frostkristalle, elektrische Konturen oder Risse mit Gesteinsstaub kennzeichnen. Bestehende Elementkombinationen erhalten eigene Reaktionen.
+
+##### R20.05
+
+- [ ] Käserausch mit goldener Rune, kreisendem Käse, goldenen Projektilvarianten, sichtbarer Restdauer und abschließendem Käseausbruch inszenieren. Warnungen und feindliche Geschosse bleiben auch mit drei Pfohlen erkennbar.
+
+### M3 · Spielwelt und Klang (10 %)
+
+##### R20.06
+
+- [ ] Wasserreflexionen, Schiffe, Möwen, Rauch, Fahnen und Wolken in Pixeloptik animieren. Morgen-, Abend- und Nachtpaletten sowie regionale Details für Bosporus, Basar und Ruhrgebiet ergänzen.
+
+##### R20.07
+
+- [ ] Flug, Ausweichen, Treffer und Weinaufnahme des Pferts animieren. Pfohlen eigene Bewegungen geben und bei Bossen Schäden und Niederlagen individuell darstellen.
+
+##### R20.08
+
+- [ ] Klangbilder für alle 15 Weine erproben und Klangwiederholungen bei hoher Feuerrate begrenzen.
+
+### M4 · Verpflichtende Herausforderungen (20 %)
+
+##### R20.09
+
+- [ ] Der Sommelier demonstriert vor dem Sultan, dem Dschinn und dem Großmeister jeweils eine Prüfung. Den benötigten Wein automatisch bereitstellen, laufende Weinzeiten pausieren und anschließend wiederherstellen. Keine Überschneidung mit Bossen oder Präzisionsflügen. Erfolg bringt Bonus-EP und einen Wein, Scheitern kostet ein Herz. Mit verbleibenden Herzen geht der Flug weiter.
+
+| Prüfung | Zeit | Ziel |
+|---|---:|---|
+| Die Verkostung | 20 s | Mit Malbec drei markierte Zielgruppen durch Blitzketten treffen |
+| Die Dekantierung | 25 s | Mit Cabernet Gegnergruppen in markierten Bereichen zusammenführen |
+| Der letzte Jahrgang | 30 s | Mit Burgunder bewegliche Ziele treffen und Hindernissen ausweichen |
+
+##### R20.10
+
+- [ ] Die Bosporus-Hafenschleuse aus 1.5.1 nach dem Sultan als Pflichtpassage von rund 35 Sekunden einplanen. Von der breiten Einfahrt über wechselnde Tore und pendelnde Lasten in enge Kurven führen. Die Ausfahrt kombiniert die Muster. Bewegungen früh ankündigen, Mauern exakt an Kollisionsflächen ausrichten und die gesamte Route ohne Talente bei normalem Tempo fehlerfrei durchfliegbar machen.
+
+### M5 · Sieben Bossfinale (20 %)
+
+##### R20.11
+
+- [ ] Bestehende Phasen bei 72 und 34 % erhalten. Bei 15 % Restenergie eine zusätzliche Schlussphase mit eigener Übergangsanimation, Klangvariation und mindestens einem vollständigen Muster auslösen. Phasensprünge verhindern, Gefahren vorwarnen und sichere Wege offenhalten. Keine pauschale Erhöhung der Lebenspunkte.
+
+| Boss | Finale | Bewegungsaufgabe |
+|---|---|---|
+| Großwesir der Teppiche | Der letzte Teppich | Wandernde Lücken in versetzten Teppichwänden verfolgen |
+| Sultan der Kaffeekessel | Espresso Inferno | Zwischen Dampfsäulen und überkochenden Kesseln wechseln |
+| Dschinn der Gewürzmühle | Der Gewürzsturm | Sichere Bereiche zwischen kreisenden Wolken finden |
+| Großmeister der Basarkarawane | Alles muss raus! | Fallenden Waren und kreuzenden Karawanen ausweichen |
+| Pascha der Sucuk | Die letzte Wurst | Angekündigte Richtungswechsel rotierender Sucuk-Ketten lesen |
+| Prisma-Observatorium | Spektraler Kollaps | Durch Lücken rotierender Prismenstrahlen fliegen |
+| Gezeitenwerft | Die letzte Flut | Zwischen Wasserstand und Schleusentoren manövrieren |
+
+### M6 · Abnahme und Veröffentlichung (10 %)
+
+##### R20.12
+
+- [ ] Bei 960 × 540 auf gemeinsam festgelegter Referenzhardware 60 FPS anstreben. Alle 30 Angriffe vergleichen und maximale Effektdichte mit Käserausch testen. Sichtbarkeit, reduzierte Bewegung und alle Qualitätsstufen prüfen.
+- [ ] Automatisierte Tests ergänzen. Prüfungen und Hafenschleuse mit null bis drei Pfohlen, Bossfinale mit schwachen, typischen und starken Builds testen. Ganze Läufe samt Zugabe, ältere Spielstände, Tastatur, Controller und Offline-ZIP abnehmen.
+
+##### R20.13
+
+- [ ] Getrennt von main entwickeln. Alpha 1 zeigt die drei Referenzweine, Alpha 2 alle Weine und Käserausch, Alpha 3 die Spielwelt und Pflichtpassagen, Alpha 4 alle Bossfinale. In der Beta die Balance abstimmen. Im Release Candidate nur Fehler beheben und abnehmen. Anschließend über den [bestehenden Workflow](DEPLOYMENT.md) veröffentlichen und die Live-Version prüfen.
+
+Neue Weinsorten, zusätzliche Ranch-Berufe, Ruhrpott-Finale, eigener Endlos-Prüfungsmodus, tägliche Herausforderungen und weitere Welten bleiben spätere Optionen.
+
 ## Abgleich für Version 1.6.0
 
 | Bereich | Stand im Repository | Offene Abnahme |
